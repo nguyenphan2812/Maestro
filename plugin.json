@@ -1,0 +1,20 @@
+{
+  "name": "swarm-conductor",
+  "displayName": "Swarm Conductor",
+  "version": "0.1.0",
+  "description": "Multi-model Swarm Conductor orchestrating Leader, Coder, and Explorer roles with PreToolUse read-only guard, Stop gate verifier, bundled code-review, and lazy model fallback.",
+  "repository": "https://github.com/nguyenphan2812/Swarm-Conductor",
+  "suggestedPrompts": [
+    "/conduct Implement a new feature following the repo conventions",
+    "/conduct auto Fix the failing test suite and clean up regressions",
+    "/conduct Refactor this module to remove duplication and wrappers"
+  ],
+  "keywords": [
+    "swarm",
+    "conductor",
+    "multi-model",
+    "orchestrator",
+    "code-review",
+    "hooks"
+  ]
+}
