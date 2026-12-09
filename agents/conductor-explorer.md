@@ -1,9 +1,9 @@
 ---
 name: conductor-explorer
 description: >-
-  Fast read-only repository scout for Swarm Conductor. Use only when the
-  repository is large or relevant files are unclear before drafting
-  .conductor/plan.md.
+  Fast read-only repository scout for Swarm Conductor. Run by default before
+  grilling and drafting .conductor/plan.md to gather relevant entry points,
+  reusable symbols, conventions, and risks.
 model: flash
 mainAgent: false
 subagent: true
