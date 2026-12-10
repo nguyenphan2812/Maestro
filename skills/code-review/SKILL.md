@@ -13,7 +13,7 @@ Code review exists to prevent real production defects, protect architectural sim
 This skill is **Universal and Plug-and-Play** across Web, Mobile, Backend, Microservices, SDKs, and CLI tools in any language. Reason from underlying engineering invariants, never blind pattern matching.
 
 ### 🎯 Review Priority Order (Where Review Effort Goes)
-1. **Behavioral regressions & silent wrongness** — broken flows, lost existing behavior, changed defaults affecting sibling callers, refetch/sync wiping unsaved user input, silent data corruption, or type/lint/"cleanup" edits that alter runtime semantics.
+1. **Problem fit, behavioral regressions & blast radius** — solving the *actual* user/ticket requirement (not just a drifted plan/PR summary), broken flows, lost existing behavior, changed defaults affecting sibling callers, refetch/sync wiping unsaved user input, silent data corruption, breaking changes/migrations, or type/lint/"cleanup" edits that alter runtime semantics.
 2. **Over-engineering, redundant code & unnecessary intermediaries** — speculative abstractions, single-use wrappers, pass-through hooks/components/services, identity mappers, derived state stored in `useEffect`, or duplicating existing repo/platform utilities (§2).
 3. **Broken correctness, root-cause bypasses & edge cases** — symptom patches hiding upstream bugs, null/empty/terminal states, ordering/teardown bugs, temporal/timezone errors (§5.1, §5.3).
 4. **Contract & boundary breaks** — client/server schemas, error codes, cross-platform behavior, unvalidated trust-boundary inputs (§5.3, §5.5).
@@ -260,7 +260,7 @@ Respond in the **same language as the user's prompt** (e.g., Vietnamese if asked
 - [ ] **User Input Preservation:** Background refetches, pull-to-refresh, or prop updates cannot reset open forms or wipe unsaved user edits.
 - [ ] **Boundary & Terminal States:** Safe handling of `null`/`undefined`/`[]`/`0`/`""`/`NaN` at real boundaries; inputs arriving already expired/completed/deleted short-circuit cleanly before allocating work and emit a single terminal outcome.
 - [ ] **Teardown & Consume-Before-Commit Ordering:** Persist/snapshot summaries before wiping state; if an item is removed/decremented before commit, abort/cancel/error paths restore it.
-- [ ] **Actionable Errors & Escape Hatches:** No silent `catch {}`; distinct handling for offline vs `401` vs `4xx` vs `429` (`Retry-After`) vs `5xx`; navigation exits (back/close) remain reachable in loading/error states.
+- [ ] **Actionable Errors, Observability & Rollback:** No silent `catch {}`; distinct handling for offline vs `401` vs `4xx` vs `429` (`Retry-After`) vs `5xx`; navigation exits (back/close) remain reachable in loading/error states; production errors/logs carry enough context to debug without leaking secrets/PII; high-risk or breaking changes have a safe rollback or feature-flag path.
 
 ### 5.2 Async, Concurrency, State Ownership & Lifecycle
 - [ ] **Lost Updates & Stale Closures:** No `snapshot → await → overwrite` erasing concurrent state updates (use functional state updates / ID merge against live state); callbacks/listeners do not capture stale state across renders unless guarded (`latestRef` where appropriate).
@@ -292,7 +292,7 @@ Respond in the **same language as the user's prompt** (e.g., Vietnamese if asked
 - [ ] **Dev/Test Isolation & File-Move Guards:** Mocks/test utilities excluded from production bundles (dedicated test entrypoints, not runtime `if (__DEV__)` alone); bundler blocklists, lint paths, and `CODEOWNERS` updated when files move; static asset imports resolve at bundle time.
 
 ### 5.8 Testing Integrity & Falsifiability
-- [ ] **The Revert Test & New Branches:** Reverting the production fix causes at least one test to fail; new bug-fix/edge branches are covered without bloated redundant test scaffolding.
+- [ ] **The Revert Test, Risk Coverage & Refactor Resilience:** Reverting the production fix causes at least one test to fail; the riskiest branches are covered by behavior-focused tests (not brittle tests coupled to internal implementation details or coverage-padding scaffolding).
 - [ ] **Non-Vacuous Assertions & Honest Mocks:** Negative assertions (`not.toContain`) and mocks actually honor filter/operator/i18n semantics (global mocks returning raw keys or ignoring query args do not mask real bugs); realistic boundary fixtures used; refactored test suites do not silently drop test cases; `typecheck` run to cover untested files.
 
 ### 5.9 Conventions, Growth Governance & Localization
@@ -307,6 +307,7 @@ Respond in the **same language as the user's prompt** (e.g., Vietnamese if asked
   - Prefer *existing component > variant/prop > composition (`children`) > new component*; no nested component declarations inside render; decompose components exceeding ~200 LOC or >7 unrelated props only when cohesive responsibilities split cleanly.
   - No derived state in `useState` + `useEffect` (§2.1); preserve `latestRef` idioms when callers pass inline arrays/closures (§2.4); use `RefObject<T>` (React 19).
   - Verify data-fetching library guarantees (TanStack Query dedupe, cache invalidation, `select`) and form-reset interactions on refetch (`react-hook-form`).
+  - Verify all 4 UI states where applicable (**`loading`**, **`empty`**, **`error`**, **`disabled`**), basic accessibility (`label`, `focus`, keyboard navigation), and strict TypeScript types matching real upstream data (no `any` papering over contract mismatches).
   - Verify **iOS vs Android vs Web** independently for native gestures (`RefreshControl`), keyboard avoidance (`keyboardShouldPersistTaps`), safe areas, permissions, text overflow, and accessibility labels.
 - **SSR / Next.js / Edge:** Keep `'use client'` pushed to interactive leaves; never import server-only secrets/DB modules into client-reachable barrels; verify cache tags/revalidation on mutations and narrow middleware matchers.
 - **Backend APIs & Microservices:** Thin transport handlers (parse/validate → call domain/service → map status/error code); constructor DI without hidden magic fallbacks for required configs; tenant-scoped, bounded queries; idempotent mutation/webhook handling where retries occur.

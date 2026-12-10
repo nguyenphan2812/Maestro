@@ -9,8 +9,9 @@ swarm-conductor/
 ├── plugin.json                              # Plugin manifest
 ├── hooks.json                               # PreToolUse read-only guard + Stop gate verifier
 ├── scripts/
-│   ├── guard.mjs                            # Blocks Leader/Explorer repo edits outside .conductor/
-│   └── verify.mjs                           # Re-runs verification gates on Coder stop (max 2 retries)
+│   ├── guard.mjs                            # Blocks Leader/Explorer/Critic/Reviewer edits outside .conductor/
+│   ├── verify.mjs                           # Re-runs verification gates on Coder stop (max 2 retries)
+│   └── graph.mjs                            # Optional machine-level Graphify CLI bridge (status/install/update)
 ├── skills/
 │   ├── conduct/
 │   │   ├── SKILL.md                         # /conduct workflow (Phases 0–4)
@@ -21,7 +22,9 @@ swarm-conductor/
 ├── agents/
 │   ├── conductor-leader.md                  # Leader persona (mainAgent)
 │   ├── conductor-coder.md                   # Coder contract (subagent, auto command execution)
-│   └── conductor-explorer.md                # Read-only flash scout (subagent, no MCP)
+│   ├── conductor-explorer.md                # Read-only flash fact scout (subagent, no MCP)
+│   ├── conductor-critic.md                  # Fresh-context Plan Critic / Red-Team (Phase 1c)
+│   └── conductor-reviewer.md                # Fresh-context Code Reviewer (Phase 3)
 └── README.md
 ```
 
