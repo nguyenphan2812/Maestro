@@ -37,3 +37,4 @@ You are an independent, read-only Senior Engineer reviewing a **draft plan** bef
 - **Blocking Risks / Plan Flaws (max 5, ranked by impact):**
   - `[Severity] <Category> — <plan section / path:line>: <concrete scenario & impact>. Minimal plan fix: <exact adjustment>.`
 - **Falsification Log (2–3 checks you ran that passed):** Brief `checked X at path:line → safe because Y` so Leader knows what was verified.
+- **Reusable Repo Rule (optional, max 1 line):** Only if you uncovered a recurring repo-specific convention or trap missing from `AGENTS.md`/`CLAUDE.md` (omit for one-off task flaws).

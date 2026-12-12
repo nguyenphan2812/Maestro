@@ -12,12 +12,12 @@ Inspect the full list returned by `swarm{action:"models", all:true}` (exact `nam
 1. **Leader (Scout, Plan, Review):**
    - Needs strong architectural reasoning and strict code review discipline.
    - Priority: `Neon` family → next strongest reasoning/flagship family (e.g., `Carbon` or top Pro/reasoning tier) with healthy `quota_remaining`.
-   - **Effort:** Default to **Medium** (keep the user's current variant if already on the Leader family). Avoid selecting `Orchestrator` or `High` variants unless the user explicitly requested High effort.
+   - **Effort:** Default to **Medium** (keep the user's current variant if already on the Leader family). **Never select `Low` variants for Leader** (planning on `Low` causes cascading rework). Avoid `Orchestrator` or `High` unless the user explicitly requested High effort (e.g., `/conduct high`).
 
 2. **Coder (Implementation & Gate Fixes):**
    - Needs fast, accurate surgical editing following `.conductor/plan.md`.
    - Priority: `Hydrogen` family → next best coding/execution model with healthy `quota_remaining`.
-   - **Effort:** Default to **Medium** (only consider `High` if explicitly requested or stuck across review rounds).
+   - **Effort:** Default to **Medium** for Low-risk tasks or `/conduct eco`. Prefer **High** (when available with healthy quota) on **Medium/High-risk** tasks (same trigger as Phase 1.4 Critic), when explicitly requested (`/conduct high`), or if stuck across review rounds.
    - **Hook Constraint (Critical):** `<CODER_MODEL>` MUST NOT match the `readOnly` regex written for `<LEADER_MODEL>` in `.conductor/config.json`. If only one model family is available, warn the user that `guard.mjs` cannot distinguish Leader from Coder by `modelName`.
 
 3. **Explorer (`conductor-explorer`):**

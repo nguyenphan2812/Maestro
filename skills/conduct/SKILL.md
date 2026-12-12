@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 ## Rules (Non-Negotiable)
 1. **Roles:** Leader (`coordinator`) scouts, plans, and orchestrates review; **never edits repo files** (enforced by `PreToolUse` hook; only `.conductor/` is writable by Leader). Coder (`coder`) owns all repo edits. Explorer (`conductor-explorer`) is read-only facts only. Critic (`conductor-critic`) and Reviewer (`conductor-reviewer`) run in **fresh contexts** (`Model: "inherit"`) to eliminate confirmation bias.
-2. **Model Pinning & Effort:** Call `swarm{action:"models", all:true}` first — never guess IDs. Read `~/.gemini/config/swarm-conductor-models.json` if present. Default effort is **Medium** (keep the user's current variant if already on the Leader family; avoid matching `Orchestrator` unless High effort is requested). **Only** if the cached/default model (Neon / Hydrogen) is missing, deprecated, or at `0` quota (not covered by AI credits), or if the user asks to change models, read [model-resolver.md](./references/model-resolver.md) to pick and save new models; never silently substitute.
+2. **Model Pinning & Effort:** Call `swarm{action:"models", all:true}` first — never guess IDs. Read `~/.gemini/config/swarm-conductor-models.json` if present. Default effort is **Medium** (keep the user's current variant if already on the Leader family; never fall back Leader to `Low`; avoid matching `Orchestrator` unless High effort is requested). Honor explicit user modifiers (`/conduct high` → High effort; `/conduct eco` → force Medium everywhere). **Only** if the cached/default model (Neon / Hydrogen) is missing, deprecated, or at `0` quota (not covered by AI credits), or if the user asks to change models, read [model-resolver.md](./references/model-resolver.md) to pick and save new models; never silently substitute.
 3. **Zero-Bloat & Collapse Test:** Enforce proportionality across plan, code, and review. Reuse existing symbols; no speculative abstractions, options, generics, pass-through wrappers, 1:1 identity mappers, or synced derived state. Follow the repo's `CLAUDE.md`/`AGENTS.md`.
 4. **Language:** Reply to the user in their language. Board briefs may be concise English or user language with exact paths/symbols.
 5. **Small-Task Bypass:** If the task touches ≤ ~3 files with no architectural/contract/security impact, do it directly without spawning a swarm.
@@ -71,6 +71,7 @@ disable-model-invocation: true
    ```
    *(Ensure `readOnly` matches `<LEADER_MODEL>` and `flash`, and does NOT match `<CODER_MODEL>`.)*
 2. **First delegation (no `coder` yet):**
+   - **Risk-tiered Coder effort:** If the task triggered Phase 1.4 Critic (Medium/High risk) and the user did not pass `eco`, prefer the Coder family's **High** variant (when available with healthy quota) to reduce multi-round rework; otherwise use `<CODER_MODEL>` (Medium).
    - Call `swarm{action:"title", title:"<short task>"}` and `swarm{action:"add", name:"coder", model:"<CODER_MODEL>", workspace:"inherit", brief:"..."}`.
    - Only use parallel slices (`coder-1`, `coder-2`, `workspace:"share"`, plan inlined in brief) when 2+ modules share **zero** overlapping files.
    - Note: `post_message`, `read_board`, and `swarm_wait` appear on the turn **after** the first `add`. End your turn cleanly; if `add` returned a non-empty `open_board`, print it verbatim on its own line.
@@ -112,3 +113,4 @@ When woken by `@coder` (or after `swarm_wait`):
    - Review rounds completed and what Critic / Reviewer caught
    - Acceptance Criteria status (checked one by one with evidence)
    - Remaining device/live checks, if any
+   - **Optional Learn Gate (only if applicable):** If Critic, Reviewer, or verified implementation friction surfaced a genuinely reusable repo-specific convention/trap (discard one-off task noise), draft a 1–2 line generalized rule and ask the user whether to: (a) append it to repo `AGENTS.md`/`CLAUDE.md` (only after `"active": false` and explicit user confirmation), (b) save it cross-repo via `/learn`, or (c) skip. Never edit instruction files without approval.
