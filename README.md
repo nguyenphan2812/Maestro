@@ -1,6 +1,9 @@
 # Swarm Conductor (`swarm-conductor`)
 
-An Antigravity plugin for multi-model swarm orchestration (`/conduct`) with bundled `/code-review`, hook-enforced read-only guards, automatic Stop-hook gate verification, and lazy model fallback.
+An Antigravity plugin built for **programmers / software engineering** — multi-model swarm orchestration (`/conduct`) with optional GitNexus code-graph acceleration, bundled `/code-review`, hook-enforced read-only guards, automatic Stop-hook gate verification, and lazy model fallback.
+
+> **Using Conductor outside software engineering?**
+> `swarm-conductor` (and its optional GitNexus setup in Phase 0) is tailored for **codebases**. If you want to use or adapt Conductor for non-code domains (e.g., accounting, legal, documentation, operations), **describe your exact domain, input formats, and goals clearly in your request** so the AI can skip code-only tools like GitNexus and find/recommend the most suitable existing tools or parsers for your specific use case.
 
 ## What's Inside
 
@@ -10,8 +13,7 @@ swarm-conductor/
 ├── hooks.json                               # PreToolUse read-only guard + Stop gate verifier
 ├── scripts/
 │   ├── guard.mjs                            # Blocks Leader/Explorer/Critic/Reviewer edits outside .conductor/
-│   ├── verify.mjs                           # Re-runs verification gates on Coder stop (max 2 retries)
-│   └── graph.mjs                            # Optional machine-level Graphify CLI bridge (status/install/update)
+│   └── verify.mjs                           # Re-runs verification gates on Coder stop (max 2 retries)
 ├── skills/
 │   ├── conduct/
 │   │   ├── SKILL.md                         # /conduct workflow (Phases 0–4)
@@ -22,7 +24,7 @@ swarm-conductor/
 ├── agents/
 │   ├── conductor-leader.md                  # Leader persona (mainAgent)
 │   ├── conductor-coder.md                   # Coder contract (subagent, auto command execution)
-│   ├── conductor-explorer.md                # Read-only flash fact scout (subagent, no MCP)
+│   ├── conductor-explorer.md                # Read-only flash fact scout (subagent, uses GitNexus MCP if available)
 │   ├── conductor-critic.md                  # Fresh-context Plan Critic / Red-Team (Phase 1c)
 │   └── conductor-reviewer.md                # Fresh-context Code Reviewer (Phase 3)
 └── README.md

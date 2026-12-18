@@ -118,3 +118,21 @@ useEffect(() => {
 | *"Replace `handlerRef` with a `Set<() => Promise<void>>` registry in case multiple child components register refresh handlers."* | Every screen currently mounts at most 1 refresh registration. Hypothetical future scenario. | **Drop completely** (violates 2-Part Finding Gate). |
 | *"Add an `isRefreshingRef` lock so double-pulling doesn't trigger two API calls."* | Native `RefreshControl` locks gestures while `refreshing={true}`, AND TanStack Query deduplicates in-flight `refetch()` calls. | **Verify library/native guarantees first** and drop redundant guard suggestions. |
 | *"This custom `SyncManager` class has a race condition; add a mutex queue and version counter."* (when `SyncManager` only wraps 1 `useMutation`) | Fixing a bug inside an unnecessary custom class by adding more complexity compounds architectural debt. | Recommend **deleting `SyncManager`** and using `useMutation` directly. |
+
+---
+
+## Case Study 6: Component API Discipline & Layout Ownership (`Pill` `alignSelf` Case)
+
+### Core Component API Rules
+1. **Strict category separation:** Classify every UI component as **leaf display-only** (fixed props, no `children`, no `onPress`/`selected`), **container** (`children`), or **interactive control**. Never mix categories.
+2. **One way to do one thing:** Never support dual APIs (e.g., both `label` and `children`) on the same component.
+3. **Real callers only:** Only add props/variants when an active caller in the codebase needs them — never "just in case".
+4. **Share tokens, not components:** When two UI elements only share colors (e.g., display `Pill` vs interactive `FilterChips` vs calendar dots), share `theme.colors.*` tokens instead of forcing different-nature elements into one component.
+5. **Caller owns external layout:** A component must not hardcode parent-layout assumptions (`alignSelf`, outer `margin`, parent `flex`); let the caller decide.
+6. **Fix bad defaults at the source:** If callers repeatedly override styles to work around a component's default behavior, fix the component instead of making every caller remember the override.
+7. **Extension gate:** Before extending a component, ask: *"Am I forcing something of a different nature into it?"*
+
+### Concrete Example — `Pill` with Hardcoded `alignSelf: "flex-start"`
+- **The flaw:** `Pill` (a display-only leaf component) hardcoded `alignSelf: "flex-start"` to avoid stretching inside vertical columns. Across 22 real call sites, **18 sat in horizontal rows** (`alignItems: "center"`) and only **4 sat in vertical columns**. Hardcoding `alignSelf: "flex-start"` overrode the parent row's `alignItems: "center"`, pinning `Pill` to the top edge next to taller titles/icons and forcing row callers to pass `style={{ alignSelf: "center" }}`.
+- **The trap to reject:** Adding `onPress`/`selected`/`children` to `Pill` to also cover interactive filter chips or weekday toggles (mixes leaf display-only with interactive control).
+- **The surgical fix:** Remove `alignSelf: "flex-start"` from `Pill` (and set `flexShrink: 0` on the pill container so short status labels never truncate in tight rows); let only the 4 column-parent callers pass `alignSelf: "flex-start"`. Keep interactive chips in dedicated interactive components sharing `theme.colors.card.*` tokens.

@@ -2,7 +2,7 @@
 name: conduct
 description: >-
   Enforced multi-model Leader–Coder workflow on Antigravity swarm: Leader (Neon
-  by default) scouts (with optional Graphify AST acceleration), grills open
+  by default) scouts (with optional GitNexus code-graph acceleration), grills open
   design decisions, writes .conductor/plan.md, runs Fresh-Context Plan Critic on
   medium/high-risk tasks, delegates implementation to Coder (Hydrogen by
   default), and reviews via Fresh-Context Reviewer + code-review. Use when the
@@ -17,34 +17,34 @@ disable-model-invocation: true
 ## Rules (Non-Negotiable)
 1. **Roles:** Leader (`coordinator`) scouts, plans, and orchestrates review; **never edits repo files** (enforced by `PreToolUse` hook; only `.conductor/` is writable by Leader). Coder (`coder`) owns all repo edits. Explorer (`conductor-explorer`) is read-only facts only. Critic (`conductor-critic`) and Reviewer (`conductor-reviewer`) run in **fresh contexts** (`Model: "inherit"`) to eliminate confirmation bias.
 2. **Model Pinning & Effort:** Call `swarm{action:"models", all:true}` first — never guess IDs. Read `~/.gemini/config/swarm-conductor-models.json` if present. Default effort is **Medium** (keep the user's current variant if already on the Leader family; never fall back Leader to `Low`; avoid matching `Orchestrator` unless High effort is requested). Honor explicit user modifiers (`/conduct high` → High effort; `/conduct eco` → force Medium everywhere). **Only** if the cached/default model (Neon / Hydrogen) is missing, deprecated, or at `0` quota (not covered by AI credits), or if the user asks to change models, read [model-resolver.md](./references/model-resolver.md) to pick and save new models; never silently substitute.
-3. **Zero-Bloat & Collapse Test:** Enforce proportionality across plan, code, and review. Reuse existing symbols; no speculative abstractions, options, generics, pass-through wrappers, 1:1 identity mappers, or synced derived state. Follow the repo's `CLAUDE.md`/`AGENTS.md`.
+3. **Zero-Bloat, Collapse Test & Component API:** Enforce proportionality across plan, code, and review. Reuse existing symbols; no speculative abstractions, options, generics, pass-through wrappers, 1:1 identity mappers, or synced derived state. Follow the repo's `CLAUDE.md`/`AGENTS.md`.
+   - **Component API:** Strictly separate **leaf display-only** (fixed props, no `children`, no `onPress`/`selected`), **container** (`children`), and **interactive control** — never mix them. One way to do one thing (no dual `label` + `children`). Add props only for real existing callers (never "just in case"). Sync visuals via shared tokens (`theme.colors.*`), not by merging different-nature components. Never hardcode parent-layout styles (`alignSelf`/`margin`/`flex`) inside a component; if callers must override defaults to fix layout, fix the component instead. Before extending a component, ask: *"Am I forcing something of a different nature into it?"*
 4. **Language:** Reply to the user in their language. Board briefs may be concise English or user language with exact paths/symbols.
 5. **Small-Task Bypass:** If the task touches ≤ ~3 files with no architectural/contract/security impact, do it directly without spawning a swarm.
 6. **Context Hygiene & External State:** Maintain a concise `<workspace>/.conductor/progress.md` (≤ 30 lines: locked Grill decisions, current phase/AC status, review rounds, next step) so work survives `/compact` or session resets. Read large files in line slices (`StartLine`/`EndLine`); on long multi-task sessions, update `.conductor/progress.md` and recommend `/compact` to the user.
 
 ---
 
-## Phase 0 — Model Alignment, Resume Check & Optional Graphify
+## Phase 0 — Model Alignment, Resume Check & Optional GitNexus (Code Only)
 1. Run in parallel:
    - `swarm{action:"models", all:true}`
    - Read `~/.gemini/config/swarm-conductor-models.json`
    - Check `<workspace>/.conductor/progress.md` (if unfinished work exists from a prior session or `/compact`, read `.conductor/plan.md` + `progress.md` and resume from the recorded step)
-   - Check Graphify status: `node ~/.gemini/config/plugins/swarm-conductor/scripts/graph.mjs status "<workspace>"` *(use the absolute plugin path on Windows if `~` is not expanded)*
-2. **Graphify Option (Machine-Level, Never Installed in Repo):**
-   - If `installed: true`: run `node .../scripts/graph.mjs update "<workspace>"` (auto-adds `graphify-out/` to `.git/info/exclude` and refreshes incrementally).
-   - If `installed: false`, `pref !== "skip"`, and the user did **not** invoke `"auto"` / `"làm luôn"` / `"chạy một mạch"`: ask **once** via `ask_question`:
-     - `(Recommended) Install Graphify on this machine (uv + graphifyy) for AST graph & blast-radius mapping` → run `node .../scripts/graph.mjs install` then `node .../scripts/graph.mjs update "<workspace>"`.
+2. **GitNexus Option (For Code Projects Only):**
+   - If GitNexus MCP tools (`query`, `context`, `impact`, `trace`, `detect_changes`) are already available: use them directly during scouting, impact analysis, and review.
+   - Otherwise, if `gitnexus !== "skip"` in `~/.gemini/config/swarm-conductor-models.json`, the task is a **code task**, and the user did **not** invoke `"auto"` / `"làm luôn"` / `"chạy một mạch"`: ask **once** via `ask_question`:
+     - `(Recommended) Install & index GitNexus for code analysis (npx gitnexus setup && npx gitnexus analyze --index-only) — code projects only; MCP tools may require a new session` → run `npx -y gitnexus setup` and `npx -y gitnexus analyze --index-only` in `<workspace>`, and ensure `.gitnexus/` is in `<workspace>/.git/info/exclude`.
      - `Skip this time (use direct grep/file reads)`
-     - `Don't ask again (always skip Graphify)` → preserve existing fields in `~/.gemini/config/swarm-conductor-models.json` and save `"graphify": "skip"`.
-   - Never block `/conduct` if Graphify is skipped or fails to install — fall back smoothly to direct file reads/grep.
+     - `Don't ask again (always skip GitNexus)` → preserve existing fields in `~/.gemini/config/swarm-conductor-models.json` and save `"gitnexus": "skip"`.
+   - Never block `/conduct` if GitNexus is skipped or fails to install — fall back smoothly to direct file reads/grep.
 3. Verify `<LEADER_MODEL>` and `<CODER_MODEL>` exist with healthy quota (otherwise follow [model-resolver.md](./references/model-resolver.md)).
 4. If `coordinator` is not on `<LEADER_MODEL>`, switch via `swarm{action:"model", name:"coordinator", model:"<LEADER_MODEL>"}`.
 
 ## Phase 1 — Scout, Grill, Plan & Fresh-Context Critic
-1. **Scout (`conductor-explorer` by default — Facts Only):** Invoke `conductor-explorer` to gather verified facts: entry points, caller counts/locations (blast radius), reusable symbols, conventions/gates, and sensitive touchpoints/tests. Explorer uses `graphify-out/GRAPH_REPORT.md` if present and verifies on real files; it **never** evaluates risks.
+1. **Scout (`conductor-explorer` by default — Facts Only):** Invoke `conductor-explorer` to gather verified facts: entry points, caller counts/locations (blast radius), reusable symbols, conventions/gates, and sensitive touchpoints/tests. Explorer uses GitNexus MCP tools (`query`, `context`, `impact`, `trace`) when available and verifies on real files; it **never** evaluates risks.
    - Skip `conductor-explorer` **only** if: (a) the user named exact self-contained target files with no cross-module impact, or (b) this is a follow-up in the same module Leader already read in this session.
    - Always read the key files flagged by `conductor-explorer` yourself before grilling or drafting the plan — never plan from a summary alone.
-2. **Grill (Design Interview — bias toward asking, never guess):** Before writing the plan, check for any unresolved decisions in **scope, UX/behavior, edge cases, schema/API, or trade-offs between ≥ 2 valid approaches**.
+2. **Grill (Design Interview — bias toward asking, never guess):** Before writing the plan, check for any unresolved decisions in **scope, UX/behavior, edge cases, schema/API, domain tooling/parsers (when adapting outside code), or trade-offs between ≥ 2 valid approaches**.
    - Never ask what the codebase already answers — verify in code first.
    - If any design branch is open, interview the user via `ask_question` **one question at a time**, resolving dependencies along the decision tree, with a `(Recommended)` option for each question. Keep it focused on plan-shaping decisions (typically 1–4 questions).
    - Skip **only** if the user's spec already closes every design branch, or the user said `"auto"`, `"làm luôn"`, `"chạy một mạch"`, or `"skip grill"`.
@@ -59,7 +59,7 @@ disable-model-invocation: true
    - **Verification Gates** (exact lint / typecheck / test commands)
    Also write/update `<workspace>/.conductor/progress.md` with locked Grill decisions and current status.
 4. **Fresh-Context Plan Critic (Risk-Tiered Gate):**
-   - **Trigger automatically** for **Medium / High risk** tasks: touching auth/permission/rules, payment, API/DB schema or migration, shared symbol/component with multiple callers (or Graphify God Node), concurrency/offline/sync, new dependency, or ≥ 4–5 files. Skip for Low-risk local UI/copy/small edits.
+   - **Trigger automatically** for **Medium / High risk** tasks: touching auth/permission/rules, payment, API/DB schema or migration, shared symbol/component with multiple callers (or high-impact hub in GitNexus), concurrency/offline/sync, new dependency, or ≥ 4–5 files. Skip for Low-risk local UI/copy/small edits.
    - Invoke `conductor-critic` (`Model: "inherit"`, fresh context; if the subagent type is not registered, invoke `research` instructing it to read `~/.gemini/config/plugins/swarm-conductor/agents/conductor-critic.md`). Pass the **exact original user request** and `<workspace>/.conductor/plan.md`.
    - If Critic returns `Revise plan`: fix blocking flaws in `.conductor/plan.md` (max 1 revision pass; if a genuine trade-off remains, surface it to the user).
 5. **Approval Gate:** Present the plan concisely (including key Critic catches if any) and pause for user approval. Skip the pause **only** if the user said `"auto"`, `"làm luôn"`, `"chạy một mạch"`, `"không cần duyệt plan"`, or already approved it.

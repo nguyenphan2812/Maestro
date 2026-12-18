@@ -27,14 +27,14 @@ Inspect the full list returned by `swarm{action:"models", all:true}` (exact `nam
 
 1. **Interactive (default):** Present the recommended Leader + Coder pair (exact names, effort tier, and `quota_remaining`) and ask the user to confirm before proceeding.
 2. **Auto mode:** Pick the highest-priority valid pair automatically and note the substitution clearly in the Phase 4 report.
-3. **Save cache:** Write the confirmed selection to `~/.gemini/config/swarm-conductor-models.json` (preserving any existing optional fields such as `"graphify"`):
+3. **Save cache:** Write the confirmed selection to `~/.gemini/config/swarm-conductor-models.json` (preserving any existing optional fields such as `"gitnexus"`):
    ```json
    {
      "leader": "<exact leader model string>",
      "coder": "<exact coder model string>",
      "effort": { "leader": "medium", "coder": "medium" },
-     "graphify": "skip"
+     "gitnexus": "skip"
    }
    ```
-   *(Omit `"graphify"` unless the user explicitly chose "Don't ask again" for Graphify.)*
+   *(Omit `"gitnexus"` unless the user explicitly chose "Don't ask again" for GitNexus.)*
    Future `/conduct` runs will use this cache directly without loading this file again.

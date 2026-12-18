@@ -2,7 +2,7 @@
   "name": "swarm-conductor",
   "displayName": "Swarm Conductor",
   "version": "0.2.0",
-  "description": "Multi-model Swarm Conductor orchestrating Leader, Coder, Fact Explorer, Fresh-Context Plan Critic, and Fresh-Context Reviewer with PreToolUse read-only guard, Stop gate verifier, optional machine-level Graphify AST acceleration, bundled code-review, and lazy model fallback.",
+  "description": "Multi-model Swarm Conductor orchestrating Leader, Coder, Fact Explorer, Fresh-Context Plan Critic, and Fresh-Context Reviewer with PreToolUse read-only guard, Stop gate verifier, optional GitNexus code-graph acceleration, bundled code-review, and lazy model fallback.",
   "repository": "https://github.com/nguyenphan2812/Swarm-Conductor",
   "suggestedPrompts": [
     "/conduct Implement a new feature following the repo conventions",
