@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const DIFF_AUDIT = join(__dirname, '..', 'skills', 'conduct', 'scripts', 'diff_audit.mjs');
-const GATE_RUNNER = join(__dirname, '..', 'skills', 'conduct', 'scripts', 'gate_runner.mjs');
+const DIFF_AUDIT = join(__dirname, '..', 'skills', 'maestro', 'scripts', 'diff_audit.mjs');
+const GATE_RUNNER = join(__dirname, '..', 'skills', 'maestro', 'scripts', 'gate_runner.mjs');
 
 function initTempGitRepo() {
-  const dir = mkdtempSync(join(tmpdir(), 'swarm-conductor-cli-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maestro-cli-'));
   spawnSync('git', ['init'], { cwd: dir, encoding: 'utf8' });
   spawnSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, encoding: 'utf8' });
   spawnSync('git', ['config', 'user.name', 'Test'], { cwd: dir, encoding: 'utf8' });
@@ -22,12 +22,12 @@ function initTempGitRepo() {
   return dir;
 }
 
-test('diff_audit.mjs detects AI code tells and scope drift against .conductor/plan.md', () => {
+test('diff_audit.mjs detects AI code tells and scope drift against .maestro/plan.md', () => {
   const dir = initTempGitRepo();
   try {
-    mkdirSync(join(dir, '.conductor'), { recursive: true });
+    mkdirSync(join(dir, '.maestro'), { recursive: true });
     writeFileSync(
-      join(dir, '.conductor', 'plan.md'),
+      join(dir, '.maestro', 'plan.md'),
       '# Plan\n\n## 2. File & Reuse Map\n- Edit `src/app.ts`\n',
       'utf8'
     );
@@ -63,8 +63,8 @@ test('diff_audit.mjs detects AI code tells and scope drift against .conductor/pl
 test('diff_audit.mjs reports clean diff with zero tells and zero scope drift', () => {
   const dir = initTempGitRepo();
   try {
-    mkdirSync(join(dir, '.conductor'), { recursive: true });
-    writeFileSync(join(dir, '.conductor', 'plan.md'), 'Edit `src/app.ts`\n', 'utf8');
+    mkdirSync(join(dir, '.maestro'), { recursive: true });
+    writeFileSync(join(dir, '.maestro', 'plan.md'), 'Edit `src/app.ts`\n', 'utf8');
     writeFileSync(join(dir, 'src', 'app.ts'), 'export const version = 2;\n', 'utf8');
 
     const res = spawnSync(process.execPath, [DIFF_AUDIT, '--cwd', dir, '--json'], {
@@ -83,7 +83,7 @@ test('diff_audit.mjs reports clean diff with zero tells and zero scope drift', (
 });
 
 test('gate_runner.mjs passes when all CLI commands exit 0 and fails with tail on non-zero exit', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'swarm-conductor-gates-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maestro-gates-'));
   try {
     const passRes = spawnSync(
       process.execPath,

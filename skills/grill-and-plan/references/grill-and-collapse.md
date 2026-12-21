@@ -15,7 +15,7 @@ The goal of Grilling is to eliminate **expensive mid-implementation reversals** 
 ### Interview Rules
 1. **One question at a time:** Each answer narrows the next branch of the decision tree. Never dump a 10-question questionnaire.
 2. **Always recommend:** Put `(Recommended)` on the simplest option that fits existing repo patterns, with a 1-line reason.
-3. **Stop as soon as branches close:** Usually 1–4 questions total. Record locked decisions in `.conductor/progress.md` (or the plan header) so they are never re-asked.
+3. **Stop as soon as branches close:** Usually 1–4 questions total. Record locked decisions in `.maestro/progress.md` (or the plan header) so they are never re-asked.
 
 ---
 

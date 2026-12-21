@@ -1,13 +1,13 @@
 # OpenAI Codex / AgentSkills Adapter Metadata
 # Copy or link skills/* into your Codex skills directory (~/.codex/skills/ or .agents/skills/).
 interface:
-  display_name: "Swarm Conductor"
+  display_name: "Maestro"
   short_description: "Universal Grill & Plan, Collapse-Tested Implementation, and Adversarial Code Review skill suite."
-  default_prompt: "Use the conduct skill (or grill-and-plan / code-review independently) for this task."
+  default_prompt: "Use the maestro skill (or grill-and-plan / code-review independently) for this task."
 
 skills:
-  - name: "conduct"
-    path: "../../skills/conduct/SKILL.md"
+  - name: "maestro"
+    path: "../../skills/maestro/SKILL.md"
     description: "Full multi-phase engineering pipeline (Scout -> Grill & Plan -> Critic -> Implement -> Gates -> Adversarial Review)."
   - name: "grill-and-plan"
     path: "../../skills/grill-and-plan/SKILL.md"

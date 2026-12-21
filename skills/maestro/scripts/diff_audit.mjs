@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Swarm Conductor — Universal Diff & AI Code-Tell Auditor (Zero-Dependency CLI)
+ * Maestro — Universal Diff & AI Code-Tell Auditor (Zero-Dependency CLI)
  *
- * Scans current git status + diff against .conductor/plan.md (if present) for:
+ * Scans current git status + diff against .maestro/plan.md (if present) for:
  * 1. Scope Drift: modified/untracked files outside the plan's File & Reuse Map
  * 2. AI Code Tells in added (+) hunks: type-safety bypasses, leftover debug logs,
  *    empty catch blocks, setTimeout patches, Math.random keys, and new TODO/FIXME
  * 3. Diff Stats: modified vs. untracked file counts and +lines / -lines
  *
  * Usage:
- *   node <CONDUCT_SKILL_DIR>/scripts/diff_audit.mjs [--cwd <dir>] [--plan <path>] [--json]
+ *   node <MAESTRO_SKILL_DIR>/scripts/diff_audit.mjs [--cwd <dir>] [--plan <path>] [--json]
  */
 
 import { spawnSync } from 'node:child_process';
@@ -83,7 +83,7 @@ function scanAddedLines(diffText) {
     if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
       additions++;
       const content = rawLine.slice(1);
-      if (currentFile && !currentFile.startsWith('.conductor/')) {
+      if (currentFile && !currentFile.startsWith('.maestro/')) {
         for (const tell of CODE_TELLS) {
           if (tell.re.test(content)) {
             findings.push({
@@ -130,7 +130,7 @@ function main() {
     const code = line.slice(0, 2);
     const rawPath = line.slice(3).trim();
     const cleanPath = normalizePath(rawPath.includes(' -> ') ? rawPath.split(' -> ')[1] : rawPath);
-    if (cleanPath.startsWith('.conductor/')) continue;
+    if (cleanPath.startsWith('.maestro/')) continue;
     if (code === '??') {
       untrackedFiles.push(cleanPath);
     } else {
@@ -171,7 +171,7 @@ function main() {
     }
   }
 
-  const planPath = opts.plan ?? join(opts.cwd, '.conductor', 'plan.md');
+  const planPath = opts.plan ?? join(opts.cwd, '.maestro', 'plan.md');
   const scopeDrift = [];
   let planChecked = false;
   if (existsSync(planPath)) {
@@ -206,10 +206,10 @@ function main() {
   }
 
   const lines = [
-    '# Swarm Conductor — Diff Audit',
+    '# Maestro — Diff Audit',
     '',
     `- **Files:** ${modifiedFiles.length} modified, ${untrackedFiles.length} untracked (+${additions} / -${deletions} lines)`,
-    `- **Plan Scope Check:** ${planChecked ? (scopeDrift.length === 0 ? 'Clean (0 out-of-plan files)' : `${scopeDrift.length} file(s) outside plan`) : 'No .conductor/plan.md found (skipped)'}`,
+    `- **Plan Scope Check:** ${planChecked ? (scopeDrift.length === 0 ? 'Clean (0 out-of-plan files)' : `${scopeDrift.length} file(s) outside plan`) : 'No .maestro/plan.md found (skipped)'}`,
     `- **AI Code Tells Found:** ${findings.length}`,
   ];
 

@@ -1,16 +1,16 @@
 # Antigravity Multi-Model Swarm Mode (Mode C)
 
-Load this reference **only** when running `/conduct` inside **Antigravity** with `swarm` tools available. Other platforms (Claude Code, Codex, Cursor, Windsurf, ChatGPT) and standalone skills (`/grill-and-plan`, `/code-review`) must skip this file completely.
+Load this reference **only** when running `/maestro` inside **Antigravity** with `swarm` tools available. Other platforms (Claude Code, Codex, Cursor, Windsurf, ChatGPT) and standalone skills (`/grill-and-plan`, `/code-review`) must skip this file completely.
 
-> **Tool Authorization:** Activating `/conduct` explicitly authorizes calling `swarm` (`models`, `model`, `title`, `add`, `status`, `kill`) and board tools (`post_message`, `read_board`, `swarm_wait`).
+> **Tool Authorization:** Activating `/maestro` explicitly authorizes calling `swarm` (`models`, `model`, `title`, `add`, `status`, `kill`) and board tools (`post_message`, `read_board`, `swarm_wait`).
 
 ## 1. Dynamic Model Discovery & Pinning (Phase 0)
 1. Run in parallel:
    - `swarm{action:"models", all:true}` — always inspect live models from the current environment; never guess or hardcode model IDs.
-   - Read `~/.gemini/config/swarm-conductor-models.json` if present.
-   - Check `<workspace>/.conductor/progress.md` for unfinished work to resume.
+   - Read `~/.gemini/config/maestro-models.json` if present.
+   - Check `<workspace>/.maestro/progress.md` for unfinished work to resume.
 2. **Resolver Trigger:** Read [model-resolver.md](./model-resolver.md) whenever:
-   - `~/.gemini/config/swarm-conductor-models.json` is missing or lacks valid `"leader"` / `"coder"` (first run on a new machine), OR
+   - `~/.gemini/config/maestro-models.json` is missing or lacks valid `"leader"` / `"coder"` (first run on a new machine), OR
    - Either cached model is no longer listed in `swarm{action:"models", all:true}` or has `quota_remaining == 0` (not covered by AI credits), OR
    - `leader` and `coder` are identical (case-insensitive), OR
    - `swarm{action:"models", all:true}` reveals new models missing from `"seenModels"`, OR
@@ -20,15 +20,15 @@ Load this reference **only** when running `/conduct` inside **Antigravity** with
 
 ## 2. Optional GitNexus Code-Graph Acceleration (Code Projects Only)
 - If GitNexus MCP tools (`query`, `context`, `impact`, `trace`, `detect_changes`) are already available: use them directly during scouting, impact analysis, and review.
-- Otherwise, if `gitnexus !== "skip"` in `~/.gemini/config/swarm-conductor-models.json`, the task is a **code task**, and the user did **not** invoke `"auto"` / `"làm luôn"` / `"chạy một mạch"`: ask **once** via `ask_question`:
+- Otherwise, if `gitnexus !== "skip"` in `~/.gemini/config/maestro-models.json`, the task is a **code task**, and the user did **not** invoke `"auto"` / `"làm luôn"` / `"chạy một mạch"`: ask **once** via `ask_question`:
   - `(Recommended) Install & index GitNexus (npx -y gitnexus setup && npx -y gitnexus analyze --index-only)` → run in `<workspace>` and add `.gitnexus/` to `.git/info/exclude`.
   - `Skip this time (use direct grep/file reads)`
-  - `Don't ask again (always skip GitNexus)` → preserve existing fields in `~/.gemini/config/swarm-conductor-models.json` and save `"gitnexus": "skip"`.
-- Never block `/conduct` if GitNexus is skipped or fails.
+  - `Don't ask again (always skip GitNexus)` → preserve existing fields in `~/.gemini/config/maestro-models.json` and save `"gitnexus": "skip"`.
+- Never block `/maestro` if GitNexus is skipped or fails.
 
 ## 3. Hook-Enforced Read-Only Guard & Delegation (Phase 2)
-1. **Leader never edits repo files** (enforced by `PreToolUse` hook `scripts/guard.mjs`; only `.conductor/` is writable by Leader).
-2. Write `<workspace>/.conductor/config.json`:
+1. **Leader never edits repo files** (enforced by `PreToolUse` hook `scripts/guard.mjs`; only `.maestro/` is writable by Leader).
+2. Write `<workspace>/.maestro/config.json`:
    ```json
    {
      "active": true,
@@ -49,14 +49,14 @@ Load this reference **only** when running `/conduct` inside **Antigravity** with
 ### Coder Brief Template
 ```text
 ROLE: Execution Coder.
-1. Read ~/.gemini/config/plugins/swarm-conductor/agents/conductor-coder.md and follow it as your contract.
-2. Read <workspace>/.conductor/plan.md and implement ONLY what is specified.
+1. Read ~/.gemini/config/plugins/maestro/agents/maestro-coder.md and follow it as your contract.
+2. Read <workspace>/.maestro/plan.md and implement ONLY what is specified.
 3. Verification gates: <exact commands>
 4. Extra constraints (if any): <only task-specific notes>
 ```
 
 ## 4. Swarm Review & Cleanup (Phases 3–4)
 - **Failure handling:** If `swarm_wait` returns without a coder report, `swarm{action:"status"}` shows error/quota exhaustion, or `@coder` reports a blocker → tell the user and ask how to proceed. **Never silently edit repo files as Leader.**
-- **Subagents:** Invoke `conductor-explorer` (`Model: "inherit"`, Phase 1.1), `conductor-critic` (`Model: "inherit"`, Phase 1.4), and `conductor-reviewer` (`Model: "inherit"`, Phase 3). If a subagent type is not registered, fall back to `research` (for Critic) or `self` (for Reviewer) reading the corresponding section in `skills/conduct/references/roles.md`.
+- **Subagents:** Invoke `maestro-explorer` (`Model: "inherit"`, Phase 1.1), `maestro-critic` (`Model: "inherit"`, Phase 1.4), and `maestro-reviewer` (`Model: "inherit"`, Phase 3). If a subagent type is not registered, fall back to `research` (for Critic) or `self` (for Reviewer) reading the corresponding section in `skills/maestro/references/roles.md`.
 - **Request changes:** Post ranked deletion-first fixes to `@coder` via `post_message` and wait via `swarm_wait{since:<last_seq>}`.
-- **Cleanup (Phase 4 / Phase-Mode Stop):** After `@coder` has finished/handed back control, merge & `kill` any temporary `share`/`branch` workers, set `"active": false` in `<workspace>/.conductor/config.json` right before returning control to the user, and leave the main `coder` worker `waiting` (0 token cost).
+- **Cleanup (Phase 4 / Phase-Mode Stop):** After `@coder` has finished/handed back control, merge & `kill` any temporary `share`/`branch` workers, set `"active": false` in `<workspace>/.maestro/config.json` right before returning control to the user, and leave the main `coder` worker `waiting` (0 token cost).

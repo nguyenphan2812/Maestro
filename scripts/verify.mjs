@@ -60,7 +60,7 @@ function main() {
   const workspaceRoot = Array.isArray(payload.workspacePaths) ? payload.workspacePaths[0] : null;
   if (!workspaceRoot) return out({});
 
-  const stateDir = join(workspaceRoot, '.conductor');
+  const stateDir = join(workspaceRoot, '.maestro');
   let cfg;
   try {
     cfg = JSON.parse(readFileSync(join(stateDir, 'config.json'), 'utf8'));

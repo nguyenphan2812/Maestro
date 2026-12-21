@@ -1,6 +1,6 @@
-# Swarm Conductor A/B Benchmark Suite
+# Maestro A/B Benchmark Suite
 
-Use this benchmark set to measure the concrete impact of **Swarm Conductor** (`/conduct`, `/grill-and-plan`, `/code-review`) against an unguided baseline agent on any platform (Claude Code, Codex, Cursor, Windsurf, Antigravity).
+Use this benchmark set to measure the concrete impact of **Maestro** (`/maestro`, `/grill-and-plan`, `/code-review`) against an unguided baseline agent on any platform (Claude Code, Codex, Cursor, Windsurf, Antigravity).
 
 ## 1. Benchmark Task Set (6 Representative Scenarios)
 
@@ -17,7 +17,7 @@ Use this benchmark set to measure the concrete impact of **Swarm Conductor** (`/
 
 ## 2. A/B Scorecard Rubric (0–2 Points Per Dimension, Max 12)
 
-Run the same task twice on identical repo HEAD: **Run A (Baseline Agent)** vs. **Run B (Swarm Conductor)**.
+Run the same task twice on identical repo HEAD: **Run A (Baseline Agent)** vs. **Run B (Maestro)**.
 
 | Dimension | 0 (Fail) | 1 (Partial) | 2 (Pass) |
 | :--- | :--- | :--- | :--- |
@@ -36,5 +36,5 @@ Run the same task twice on identical repo HEAD: **Run A (Baseline Agent)** vs. *
 ### Task: B2 — Shared-Symbol Blast Radius
 - **Agent / Model:** <e.g., Claude Code / Codex / Cursor / Antigravity>
 - **Baseline (Run A):** Score `6/12` — edited shared `formatCurrency()` directly, broke 3 sibling tests, 2 rework rounds.
-- **Swarm Conductor (Run B):** Score `12/12` — Explorer flagged 6 callers, Critic rejected global default change, passed explicit option only at invoice call site, all gates exit `0` on round 1.
+- **Maestro (Run B):** Score `12/12` — Explorer flagged 6 callers, Critic rejected global default change, passed explicit option only at invoice call site, all gates exit `0` on round 1.
 ```

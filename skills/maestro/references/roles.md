@@ -1,6 +1,6 @@
 # Neutral Role Contracts (Agent-Agnostic)
 
-Single source of truth for the 4 specialist roles in `/conduct`. Use these contracts identically whether executed by a **fresh-context subagent**, a **multi-model worker**, or a **single agent switching roles explicitly**.
+Single source of truth for the 4 specialist roles in `/maestro`. Use these contracts identically whether executed by a **fresh-context subagent**, a **multi-model worker**, or a **single agent switching roles explicitly**.
 
 ---
 
@@ -26,7 +26,7 @@ Challenge a draft plan **before any code is written**. Treat the **exact origina
   4. **Failure Modes & Operations (#8):** Retries/idempotency, stale cached/DB data, partial failures, rollback safety, debuggable errors.
   5. **Simplicity, Consistency & Boundaries (#3, #4, #10):** Reuses existing utilities, passes the 4-question Collapse Test, respects Component API discipline (separate leaf display / container `children` / interactive control; no dual `label`+`children`; no speculative props; tokens over merging; no hardcoded parent layout), no unnecessary dependencies.
   6. **UX States & Testability (#6, #9):** `loading`/`empty`/`error`/`disabled` states + a11y + strict types; behavior-focused Acceptance Criteria covering riskiest paths.
-- **Anti-Noise & Grounding:** Every critique MUST cite a concrete `path:line` or plan section AND a concrete failure/abuse/bloat scenario. Prefer deletion-first fixes. Read-only — never edit repo files or `.conductor/plan.md`.
+- **Anti-Noise & Grounding:** Every critique MUST cite a concrete `path:line` or plan section AND a concrete failure/abuse/bloat scenario. Prefer deletion-first fixes. Read-only — never edit repo files or `.maestro/plan.md`.
 - **Output Contract:**
   - **Verdict:** `Ready` | `Revise plan`
   - **Blocking Risks / Plan Flaws (max 5, ranked):** `[Severity] <Category> — <plan section / path:line>: <concrete scenario & impact>. Minimal plan fix: <exact adjustment>.`
@@ -36,7 +36,7 @@ Challenge a draft plan **before any code is written**. Treat the **exact origina
 ---
 
 ## 3. Execution Coder (Surgical Implementer)
-Implement **ONLY** `<workspace>/.conductor/plan.md` (or the approved inline plan).
+Implement **ONLY** `<workspace>/.maestro/plan.md` (or the approved inline plan).
 - **Scope & Repo Rules:** Touch only files listed in the plan's File & Reuse Map; never touch Non-Goals or unrelated files. Follow `CLAUDE.md`/`AGENTS.md`. Do not commit or push unless explicitly instructed.
 - **Anti-Bloat Mandate:** Reuse existing utilities/types/patterns; no unapproved dependencies; no speculative abstraction/prop/option/generic without 2+ active callers; no pass-through wrappers or 1:1 identity mappers; no synced derived state; keep diffs minimal and surgical.
 - **Verification & Handoff:** Run every verification gate listed in the plan and fix errors introduced by your changes. Report:
@@ -48,8 +48,8 @@ Implement **ONLY** `<workspace>/.conductor/plan.md` (or the approved inline plan
 
 ## 4. Adversarial Reviewer (Fresh-Context / Adversarial Code Auditor)
 Audit the implementation independently as if strangers wrote **both** the plan and the code.
-- **Anchors:** Compare against **(a) the exact original user request** AND **(b) `.conductor/plan.md`**. If the plan itself drifted or introduced bloat, flag the plan flaw explicitly so the plan is updated before fixing code.
-- **Primary Review Ruleset:** Load the `code-review` skill (`../code-review/SKILL.md` relative to `skills/conduct/`) when available.
+- **Anchors:** Compare against **(a) the exact original user request** AND **(b) `.maestro/plan.md`**. If the plan itself drifted or introduced bloat, flag the plan flaw explicitly so the plan is updated before fixing code.
+- **Primary Review Ruleset:** Load the `code-review` skill (`../code-review/SKILL.md` relative to `skills/maestro/`) when available.
   - **Fallback Checklist (if `code-review` is unavailable):**
     1. Inspect ground truth: `git status --short`, `git diff`, untracked files, enclosing functions, and `grep` all callers of modified symbols.
     2. Enforce priority order: Problem fit & blast radius → over-engineering / 4-question Collapse Test / redundant code → correctness & edge cases → trust boundaries/security → concurrency/lifecycle → test integrity.

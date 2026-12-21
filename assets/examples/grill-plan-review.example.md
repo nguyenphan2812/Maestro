@@ -1,6 +1,6 @@
 # End-to-End Example: Ambiguous Feature Request → Clean, Verified PR
 
-This walkthrough demonstrates how **Swarm Conductor** (`/conduct` or `/grill-and-plan` + `/code-review`) turns a vague prompt into a minimal, regression-free implementation without speculative abstractions.
+This walkthrough demonstrates how **Maestro** (`/maestro` or `/grill-and-plan` + `/code-review`) turns a vague prompt into a minimal, regression-free implementation without speculative abstractions.
 
 ---
 
@@ -25,7 +25,7 @@ This walkthrough demonstrates how **Swarm Conductor** (`/conduct` or `/grill-and
   - `Local component state only`
   - **User picked:** Yes, sync with URL searchParams.
 
-## Phase 1.3 — Collapse-Tested Plan (`.conductor/plan.md`)
+## Phase 1.3 — Collapse-Tested Plan (`.maestro/plan.md`)
 - **Goal:** Add `status` URL-synced filter chips (`All | Pending | Paid | Failed`) to `OrdersPage` backed by `GET /orders?status=...`.
 - **Non-Goals:** No new filter context, no changes to `DashboardSummary`, no redesign of `FilterChips`.
 - **File & Reuse Map:**

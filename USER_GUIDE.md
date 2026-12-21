@@ -6,11 +6,11 @@
 | :--- | :--- | :---: |
 | Clarify requirements, map callers, and lock a lean plan before coding | `/grill-and-plan` | Never |
 | Audit an existing diff/PR for real bugs, blast radius, and bloat | `/code-review` | Never |
-| Run the full lifecycle (Scout → Grill/Plan → Critic → Implement → Gates → Review) | `/conduct` | Phase 2 only |
+| Run the full lifecycle (Scout → Grill/Plan → Critic → Implement → Gates → Review) | `/maestro` | Phase 2 only |
 
 ---
 
-## 2. Command Modifiers (for `/conduct` and `/grill-and-plan`)
+## 2. Command Modifiers (for `/maestro` and `/grill-and-plan`)
 
 - **`auto` / `skip grill`:** Skip interactive Grill questions and the Plan approval pause when your specification is already unambiguous.
 - **`high` (Antigravity Mode C):** Request High thinking effort across Leader and Coder for complex architecture or deep debugging.
@@ -28,11 +28,11 @@
 
 ---
 
-## 4. State & Context Recovery (`.conductor/`)
+## 4. State & Context Recovery (`.maestro/`)
 
-During `/conduct`, runtime artifacts live in `<workspace>/.conductor/`:
+During `/maestro`, runtime artifacts live in `<workspace>/.maestro/`:
 - `plan.md` — The approved, collapse-tested specification.
 - `progress.md` — Compact ≤ 30-line checkpoint (locked Grill decisions, phase, review rounds, next step) so you can safely run `/compact` or resume in a new session.
 - `config.json` — Active hook state for Antigravity `guard.mjs` and `verify.mjs` (automatically set to `"active": false` in Phase 4).
 
-Standard templates are bundled inside [skills/conduct/templates/](./skills/conduct/templates/), and a full worked example is in [assets/examples/grill-plan-review.example.md](./assets/examples/grill-plan-review.example.md).
+Standard templates are bundled inside [skills/maestro/templates/](./skills/maestro/templates/), and a full worked example is in [assets/examples/grill-plan-review.example.md](./assets/examples/grill-plan-review.example.md).

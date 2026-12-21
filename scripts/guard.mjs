@@ -65,7 +65,7 @@ function main() {
 
   let cfg;
   try {
-    cfg = JSON.parse(readFileSync(resolve(workspaceRoot, '.conductor', 'config.json'), 'utf8'));
+    cfg = JSON.parse(readFileSync(resolve(workspaceRoot, '.maestro', 'config.json'), 'utf8'));
   } catch {
     return out({ decision: 'allow' });
   }
@@ -83,29 +83,29 @@ function main() {
   let denyPrefix = null;
 
   if (!coder && !readOnly) {
-    denyPrefix = `Swarm Conductor guard: active config is missing role configuration ${debugCtx}`;
+    denyPrefix = `Maestro guard: active config is missing role configuration ${debugCtx}`;
   } else if (leader && coder && exactModelMatch(leader, coder)) {
-    denyPrefix = `Swarm Conductor guard: invalid config — leader and coder cannot be the same model ("${leader}") ${debugCtx}`;
+    denyPrefix = `Maestro guard: invalid config — leader and coder cannot be the same model ("${leader}") ${debugCtx}`;
   } else if (!modelName) {
-    denyPrefix = `Swarm Conductor guard: missing modelName in hook payload while active ${debugCtx}`;
+    denyPrefix = `Maestro guard: missing modelName in hook payload while active ${debugCtx}`;
   } else if (coder) {
     const isLeaderOrReadOnly =
       exactModelMatch(modelName, leader) || matchesReadOnlyRegex(readOnly, modelName);
     const isCoder = exactModelMatch(modelName, coder);
 
     if (isLeaderOrReadOnly && isCoder) {
-      denyPrefix = `Swarm Conductor guard: invalid config — configured coder overlaps leader/readOnly role ${debugCtx}`;
+      denyPrefix = `Maestro guard: invalid config — configured coder overlaps leader/readOnly role ${debugCtx}`;
     } else if (isLeaderOrReadOnly) {
-      denyPrefix = `Swarm Conductor guard: read-only role ${debugCtx}`;
+      denyPrefix = `Maestro guard: read-only role ${debugCtx}`;
     } else if (!isCoder) {
-      denyPrefix = `Swarm Conductor guard: model does not match configured coder ${debugCtx}`;
+      denyPrefix = `Maestro guard: model does not match configured coder ${debugCtx}`;
     } else {
       return out({ decision: 'allow' });
     }
   } else {
     // Legacy config: only `readOnly` regex is set (no `coder` field).
     if (matchesReadOnlyRegex(readOnly, modelName)) {
-      denyPrefix = `Swarm Conductor guard: read-only role ${debugCtx}`;
+      denyPrefix = `Maestro guard: read-only role ${debugCtx}`;
     } else {
       return out({ decision: 'allow' });
     }
@@ -115,29 +115,29 @@ function main() {
   if (targetPaths.length === 0) {
     return out({
       decision: 'deny',
-      reason: `${denyPrefix} cannot edit files without a verifiable target path inside .conductor/.`,
+      reason: `${denyPrefix} cannot edit files without a verifiable target path inside .maestro/.`,
     });
   }
 
-  const conductorDir = resolve(workspaceRoot, '.conductor');
+  const maestroDir = resolve(workspaceRoot, '.maestro');
   for (const targetPath of targetPaths) {
     const resolvedTarget = resolve(workspaceRoot, targetPath);
-    const relToConductor = relative(conductorDir, resolvedTarget);
-    const normalizedRel = relToConductor.replace(/\\/g, '/');
+    const relToMaestro = relative(maestroDir, resolvedTarget);
+    const normalizedRel = relToMaestro.replace(/\\/g, '/');
 
-    const isInsideConductor =
+    const isInsideMaestro =
       normalizedRel !== '' &&
       !normalizedRel.startsWith('..') &&
-      !isAbsolute(relToConductor);
+      !isAbsolute(relToMaestro);
 
-    if (isInsideConductor && normalizedRel.toLowerCase() === 'stop-count') {
+    if (isInsideMaestro && normalizedRel.toLowerCase() === 'stop-count') {
       return out({
         decision: 'deny',
-        reason: `${denyPrefix} cannot modify .conductor/stop-count.`,
+        reason: `${denyPrefix} cannot modify .maestro/stop-count.`,
       });
     }
 
-    if (!isInsideConductor) {
+    if (!isInsideMaestro) {
       return out({
         decision: 'deny',
         reason: `${denyPrefix} cannot edit repository files directly. Delegate code edits to @coder via post_message.`,

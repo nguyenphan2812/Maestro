@@ -21,15 +21,15 @@ function runHook(scriptPath, payload) {
 }
 
 function makeTempWorkspace(config) {
-  const dir = mkdtempSync(join(tmpdir(), 'swarm-conductor-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'maestro-test-'));
   if (config !== undefined) {
-    mkdirSync(join(dir, '.conductor'), { recursive: true });
-    writeFileSync(join(dir, '.conductor', 'config.json'), JSON.stringify(config), 'utf8');
+    mkdirSync(join(dir, '.maestro'), { recursive: true });
+    writeFileSync(join(dir, '.maestro', 'config.json'), JSON.stringify(config), 'utf8');
   }
   return dir;
 }
 
-test('guard.mjs allows edits when .conductor/config.json is absent or inactive', () => {
+test('guard.mjs allows edits when .maestro/config.json is absent or inactive', () => {
   const wsNoCfg = makeTempWorkspace();
   const wsInactive = makeTempWorkspace({ active: false, readOnly: 'neon|flash' });
   try {
@@ -52,7 +52,7 @@ test('guard.mjs allows edits when .conductor/config.json is absent or inactive',
   }
 });
 
-test('guard.mjs denies read-only model edits outside .conductor/ and allows inside .conductor/', () => {
+test('guard.mjs denies read-only model edits outside .maestro/ and allows inside .maestro/', () => {
   const ws = makeTempWorkspace({ active: true, readOnly: 'neon|flash' });
   try {
     const denied = runHook(GUARD_SCRIPT, {
@@ -66,7 +66,7 @@ test('guard.mjs denies read-only model edits outside .conductor/ and allows insi
     const allowedControl = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
-      toolCall: { args: { Path: join(ws, '.conductor', 'plan.md') } },
+      toolCall: { args: { Path: join(ws, '.maestro', 'plan.md') } },
     });
     assert.equal(allowedControl.decision, 'allow');
   } finally {
@@ -88,44 +88,44 @@ test('guard.mjs allows Coder model (Helium) to edit repository files', () => {
   }
 });
 
-test('guard.mjs blocks content-injection bypass, path traversal (.conductor/../src/app.ts), and .conductor/stop-count', () => {
+test('guard.mjs blocks content-injection bypass, path traversal (.maestro/../src/app.ts), and .maestro/stop-count', () => {
   const ws = makeTempWorkspace({ active: true, readOnly: 'neon|flash' });
   try {
-    // 1. Content mentioning .conductor/ must not bypass path check
+    // 1. Content mentioning .maestro/ must not bypass path check
     const contentBypass = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
       toolCall: {
         args: {
           Path: 'src/app.ts',
-          Content: '// refers to .conductor/plan.md',
+          Content: '// refers to .maestro/plan.md',
         },
       },
     });
     assert.equal(contentBypass.decision, 'deny');
 
-    // 2. Path traversal escaping .conductor/
+    // 2. Path traversal escaping .maestro/
     const traversal = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
-      toolCall: { args: { Path: '.conductor/../src/app.ts' } },
+      toolCall: { args: { Path: '.maestro/../src/app.ts' } },
     });
     assert.equal(traversal.decision, 'deny');
 
-    // 3. Direct write to .conductor/stop-count
+    // 3. Direct write to .maestro/stop-count
     const stopCount = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
-      toolCall: { args: { Path: '.conductor/stop-count' } },
+      toolCall: { args: { Path: '.maestro/stop-count' } },
     });
     assert.equal(stopCount.decision, 'deny');
     assert.match(stopCount.reason, /stop-count/i);
 
-    // 4. Relative valid path inside .conductor/ remains allowed
+    // 4. Relative valid path inside .maestro/ remains allowed
     const validRel = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
-      toolCall: { args: { Path: '.conductor/plan.md' } },
+      toolCall: { args: { Path: '.maestro/plan.md' } },
     });
     assert.equal(validRel.decision, 'allow');
   } finally {
@@ -133,24 +133,24 @@ test('guard.mjs blocks content-injection bypass, path traversal (.conductor/../s
   }
 });
 
-test('guard.mjs denies when no path field is present or when multiple paths include one outside .conductor/', () => {
+test('guard.mjs denies when no path field is present or when multiple paths include one outside .maestro/', () => {
   const ws = makeTempWorkspace({ active: true, readOnly: 'neon|flash' });
   try {
     // (a) Missing target path field
     const noPath = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
-      toolCall: { args: { Content: '// .conductor/plan.md' } },
+      toolCall: { args: { Content: '// .maestro/plan.md' } },
     });
     assert.equal(noPath.decision, 'deny');
 
-    // (b) Multiple path fields: one inside .conductor/, one outside .conductor/
+    // (b) Multiple path fields: one inside .maestro/, one outside .maestro/
     const multiPath = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'gemini-4-neon-medium',
       toolCall: {
         args: {
-          Path: '.conductor/plan.md',
+          Path: '.maestro/plan.md',
           TargetFile: 'src/app.ts',
         },
       },
@@ -174,7 +174,7 @@ test('verify.mjs allows stop when all gates pass and clears stop-count', () => {
       terminationReason: 'NO_TOOL_CALL',
     });
     assert.deepEqual(res, {});
-    assert.equal(existsSync(join(ws, '.conductor', 'stop-count')), false);
+    assert.equal(existsSync(join(ws, '.maestro', 'stop-count')), false);
   } finally {
     rmSync(ws, { recursive: true, force: true });
   }
@@ -209,7 +209,7 @@ test('verify.mjs retries failing gate up to MAX_RETRIES (2) then stops cleanly',
       terminationReason: 'NO_TOOL_CALL',
     });
     assert.deepEqual(attempt3, {});
-    assert.equal(existsSync(join(ws, '.conductor', 'stop-count')), false);
+    assert.equal(existsSync(join(ws, '.maestro', 'stop-count')), false);
   } finally {
     rmSync(ws, { recursive: true, force: true });
   }
@@ -252,7 +252,7 @@ test('guard.mjs enforces arbitrary Leader/Coder model names (including regex met
     const allowedLeaderControl = runHook(GUARD_SCRIPT, {
       workspacePaths: [ws],
       modelName: 'Claude Opus 5.5 (Medium)',
-      toolCall: { args: { Path: join(ws, '.conductor', 'plan.md') } },
+      toolCall: { args: { Path: join(ws, '.maestro', 'plan.md') } },
     });
     assert.equal(allowedLeaderControl.decision, 'allow');
 

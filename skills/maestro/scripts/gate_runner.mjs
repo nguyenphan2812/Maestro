@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Swarm Conductor — Universal Verification Gate Runner (Zero-Dependency CLI)
+ * Maestro — Universal Verification Gate Runner (Zero-Dependency CLI)
  *
  * Runs verification commands sequentially and outputs an evidence-backed table
  * of raw exit codes + failure tails. Works on any AI coding agent with shell access.
  *
  * Usage:
- *   node <CONDUCT_SKILL_DIR>/scripts/gate_runner.mjs [--cwd <dir>] [--cmd "<cmd1>"] [--cmd "<cmd2>"] [--json]
- *   (If no --cmd is given, reads `gates` array from <cwd>/.conductor/config.json.)
+ *   node <MAESTRO_SKILL_DIR>/scripts/gate_runner.mjs [--cwd <dir>] [--cmd "<cmd1>"] [--cmd "<cmd2>"] [--json]
+ *   (If no --cmd is given, reads `gates` array from <cwd>/.maestro/config.json.)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -33,7 +33,7 @@ function parseArgs(argv) {
 }
 
 function loadGatesFromConfig(cwd) {
-  const cfgPath = join(cwd, '.conductor', 'config.json');
+  const cfgPath = join(cwd, '.maestro', 'config.json');
   if (!existsSync(cfgPath)) return [];
   try {
     const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
@@ -52,7 +52,7 @@ function main() {
     if (opts.json) {
       process.stdout.write(JSON.stringify(empty, null, 2) + '\n');
     } else {
-      process.stdout.write('# Verification Gates\n\nNo gates configured (pass `--cmd "<command>"` or set `gates` in `.conductor/config.json`).\n');
+      process.stdout.write('# Verification Gates\n\nNo gates configured (pass `--cmd "<command>"` or set `gates` in `.maestro/config.json`).\n');
     }
     process.exit(0);
   }
@@ -90,7 +90,7 @@ function main() {
     process.stdout.write(JSON.stringify(report, null, 2) + '\n');
   } else {
     const lines = [
-      '# Swarm Conductor — Verification Gates',
+      '# Maestro — Verification Gates',
       '',
       '| Command | Exit Code | Status | Duration |',
       '| :--- | :---: | :---: | :---: |',
