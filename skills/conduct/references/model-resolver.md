@@ -1,46 +1,45 @@
-# Model Resolver (Fallback & New-Model Upgrade)
+# Model Resolver (Dynamic Discovery & Cache Management)
 
-Load this reference **only** when:
-- `~/.gemini/config/swarm-conductor-models.json` is missing or lacks `"seenModels"`, OR
-- A cached/default model (`Neon` for Leader, `Helium` for Coder) is absent from `swarm{action:"models", all:true}` or has `quota_remaining == 0` (without AI credits), OR
-- **New model detected:** `swarm{action:"models", all:true}` includes model families not present in `"seenModels"` (e.g., newly released or `New`-badged models that may outperform the current cache), OR
+Load this reference **only** when running `/conduct` on a runtime that can list available models (e.g., `swarm{action:"models", all:true}`), and one of the following holds:
+- `~/.gemini/config/swarm-conductor-models.json` is missing or lacks `"leader"`, `"coder"`, or `"seenModels"`, OR
+- A cached `"leader"` or `"coder"` model is no longer present in `swarm{action:"models", all:true}` or has `quota_remaining == 0` (without AI credits), OR
+- **New model detected:** `swarm{action:"models", all:true}` includes model IDs/families not present in `"seenModels"`, OR
 - The user explicitly asks to switch or re-evaluate models.
 
-## Classification Rules (Capability-First, Future-Proof)
+> **Never hardcode model names or vendor priority lists.** Always derive choices exclusively from the live list returned by the runtime.
 
-Inspect the full list returned by `swarm{action:"models", all:true}` (exact `name`, `displayName`, effort variants, descriptions/badges, and `quota_remaining`). Classify by **role capability and generation/recency** rather than relying solely on old model names:
+## Role Selection Rules (Capability-Based, Vendor-Neutral)
 
-1. **Leader (Scout, Plan, Review):**
+Inspect the full list returned by `swarm{action:"models", all:true}` (exact `name`, `displayName`, effort variants, descriptions/badges, and `quota_remaining`). Group options by role capability without assuming any specific vendor or model family:
+
+1. **Leader (Scout, Grill/Plan, Critic, Adversarial Review):**
    - **Capability needed:** Strongest architectural reasoning, multi-step planning, and strict code-review discipline.
-   - **Priority:** Latest flagship reasoning family (`Neon` → `Carbon` → any newer/stronger reasoning flagship in `models`) with healthy `quota_remaining`. If a **new** reasoning/flagship model appears in `models`, compare its tier/positioning against the cached Leader and recommend upgrading when it is a newer generation or stronger reasoner.
-   - **Effort:** Default to **Medium** (keep the user's current variant if already on the Leader family). **Never select `Low` variants for Leader** (planning on `Low` causes cascading rework). Avoid `Orchestrator` or `High` unless the user explicitly requested High effort (e.g., `/conduct high`).
+   - **Effort guidance:** Prefer Medium/Standard or higher reasoning variants with healthy `quota_remaining`. Avoid `Low` variants for Leader unless the user explicitly chooses one.
 
 2. **Coder (Implementation & Gate Fixes):**
    - **Capability needed:** Fast, token-efficient, disciplined surgical editing and tool execution following `.conductor/plan.md`.
-   - **Priority:** Latest fast/high-efficiency execution family (`Helium` → `Hydrogen` → any newer fast/execution model in `models`) with healthy `quota_remaining`. If a **new** fast/execution model appears in `models`, compare its speed/efficiency/coding positioning against the cached Coder and recommend upgrading when it supersedes the current Coder.
-   - **Effort:** Default to **Medium** for Low-risk tasks or `/conduct eco`. Prefer **High** (when available with healthy quota) on **Medium/High-risk** tasks (same trigger as Phase 1.4 Critic), when explicitly requested (`/conduct high`), or if stuck across review rounds.
-   - **Hook Constraint (Critical):** `<CODER_MODEL>` MUST NOT match the `readOnly` regex written for `<LEADER_MODEL>` in `.conductor/config.json`. If only one model family is available, warn the user that `guard.mjs` cannot distinguish Leader from Coder by `modelName`.
+   - **Distinct-Model Constraint (Critical):** **Leader and Coder MUST NOT be the same model** (exact case-insensitive match). `scripts/guard.mjs` enforces role separation by matching `payload.modelName` against configured `leader` and `coder` in `.conductor/config.json` and will **deny** repository edits if `leader` and `coder` are identical.
+   - If the runtime exposes only one usable model, warn the user explicitly that hook-based Leader/Coder separation cannot distinguish roles on a single model.
 
 3. **Explorer (`conductor-explorer`):**
-   - Fixed at `model: flash` in agent frontmatter — no resolver entry needed.
+   - Always uses `inherit` (no `model:` override in `agents/conductor-explorer.md`). **Never prompt the user to select a separate model for Explorer.**
 
 ## Confirmation & Persistence
 
 1. **Interactive (default):**
-   - **Fallback / first-time setup:** Present the recommended Leader + Coder pair (exact names, effort tier, and `quota_remaining`) and ask the user to confirm before proceeding.
-   - **New model detected:** Briefly compare the newly discovered model(s) against the cached Leader/Coder for coding/planning and ask the user via `ask_question` whether to:
-     - `(Recommended) Upgrade to the new model(s)` → update `"leader"`/`"coder"` and `"seenModels"`.
-     - `Keep current cached model(s)` → keep existing `"leader"`/`"coder"` and update `"seenModels"` so `/conduct` does not prompt again for this release.
-2. **Auto mode:** Pick the highest-priority valid pair automatically (preferring a newer-generation model when it clearly supersedes the cached one for that role), update `"seenModels"`, and note any upgrade/substitution clearly in the Phase 4 report.
+   - **First run on a new machine / missing or unavailable cached model:** Present the live available models (exact names, effort tiers, and `quota_remaining`), suggest suitable Leader and Coder candidates based on capability, and ask the user via `ask_question` to select **Leader** and **Coder** (enforcing Leader ≠ Coder) before proceeding.
+   - **New model detected:** Briefly note the newly discovered model(s) from the environment and ask via `ask_question` whether to:
+     - `Keep current cached models` → keep existing `"leader"`/`"coder"` and update `"seenModels"` so `/conduct` does not prompt again for this release.
+     - `Switch Leader and/or Coder` → let the user pick from the live list (enforcing Leader ≠ Coder), then update `"leader"`, `"coder"`, and `"seenModels"`.
+2. **Auto mode:** If a valid cached pair exists with healthy quota and Leader ≠ Coder, reuse it. Otherwise pick two distinct available models with healthy quota (strongest reasoning candidate for Leader, fast/coding candidate for Coder), update `"seenModels"`, and report the selected pair clearly in Phase 4.
 3. **Save cache:** Write the confirmed selection to `~/.gemini/config/swarm-conductor-models.json` (preserving any existing optional fields such as `"gitnexus"`):
    ```json
    {
      "leader": "<exact leader model string>",
      "coder": "<exact coder model string>",
-     "effort": { "leader": "medium", "coder": "medium" },
-     "seenModels": ["<family-or-id-1>", "<family-or-id-2>"],
+     "seenModels": ["<model-id-1>", "<model-id-2>"],
      "gitnexus": "skip"
    }
    ```
    *(Omit `"gitnexus"` unless the user explicitly chose "Don't ask again" for GitNexus.)*
-   Future `/conduct` runs will use this cache directly without loading this file again until a model expires, hits `0` quota, or a new model family appears.
+   Future `/conduct` runs reuse this cache directly without loading this file until a cached model disappears, hits `0` quota, or new models appear.

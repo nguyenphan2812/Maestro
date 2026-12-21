@@ -10,6 +10,25 @@ function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');
 }
 
+function norm(val) {
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+// Exact case-insensitive match for configured `leader` model name.
+function exactModelMatch(a, b) {
+  return Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+}
+
+// Legacy regex match for `readOnly` (invalid regex does not skip gates).
+function matchesReadOnlyRegex(pattern, modelName) {
+  if (!pattern || !modelName) return false;
+  try {
+    return new RegExp(pattern, 'i').test(modelName);
+  } catch {
+    return false;
+  }
+}
+
 function removeIfExists(filePath) {
   try {
     unlinkSync(filePath);
@@ -53,8 +72,12 @@ function main() {
     return out({});
   }
 
-  const modelName = typeof payload.modelName === 'string' ? payload.modelName : '';
-  if (cfg.readOnly && modelName && new RegExp(cfg.readOnly, 'i').test(modelName)) {
+  // Only skip gates when modelName explicitly matches configured leader or readOnly.
+  // Missing or unrecognized modelName still runs verification gates.
+  const modelName = norm(payload.modelName);
+  const leader = norm(cfg.leader);
+  const readOnly = norm(cfg.readOnly);
+  if (modelName && (exactModelMatch(modelName, leader) || matchesReadOnlyRegex(readOnly, modelName))) {
     return out({});
   }
 

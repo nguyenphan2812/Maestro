@@ -18,6 +18,25 @@ function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');
 }
 
+function norm(val) {
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+// Exact case-insensitive match for configured `leader` and `coder` model names.
+function exactModelMatch(a, b) {
+  return Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+}
+
+// Legacy regex match for `readOnly` (fail-closed if pattern is invalid).
+function matchesReadOnlyRegex(pattern, modelName) {
+  if (!pattern || !modelName) return false;
+  try {
+    return new RegExp(pattern, 'i').test(modelName);
+  } catch {
+    return true;
+  }
+}
+
 function extractTargetPaths(args) {
   if (!args || typeof args !== 'object') return [];
   const paths = [];
@@ -51,23 +70,52 @@ function main() {
     return out({ decision: 'allow' });
   }
 
-  if (!cfg || cfg.active !== true || !cfg.readOnly) {
+  if (!cfg || cfg.active !== true) {
     return out({ decision: 'allow' });
   }
 
-  const modelName = typeof payload.modelName === 'string' ? payload.modelName : '';
-  if (!modelName) return out({ decision: 'allow' });
+  const leader = norm(cfg.leader);
+  const coder = norm(cfg.coder);
+  const readOnly = norm(cfg.readOnly);
+  const modelName = norm(payload.modelName);
+  const debugCtx = `(received modelName="${modelName || '(missing)'}", configured coder="${coder || '(unset)'}")`;
 
-  const readOnlyRe = new RegExp(cfg.readOnly, 'i');
-  if (!readOnlyRe.test(modelName)) {
-    return out({ decision: 'allow' });
+  let denyPrefix = null;
+
+  if (!coder && !readOnly) {
+    denyPrefix = `Swarm Conductor guard: active config is missing role configuration ${debugCtx}`;
+  } else if (leader && coder && exactModelMatch(leader, coder)) {
+    denyPrefix = `Swarm Conductor guard: invalid config — leader and coder cannot be the same model ("${leader}") ${debugCtx}`;
+  } else if (!modelName) {
+    denyPrefix = `Swarm Conductor guard: missing modelName in hook payload while active ${debugCtx}`;
+  } else if (coder) {
+    const isLeaderOrReadOnly =
+      exactModelMatch(modelName, leader) || matchesReadOnlyRegex(readOnly, modelName);
+    const isCoder = exactModelMatch(modelName, coder);
+
+    if (isLeaderOrReadOnly && isCoder) {
+      denyPrefix = `Swarm Conductor guard: invalid config — configured coder overlaps leader/readOnly role ${debugCtx}`;
+    } else if (isLeaderOrReadOnly) {
+      denyPrefix = `Swarm Conductor guard: read-only role ${debugCtx}`;
+    } else if (!isCoder) {
+      denyPrefix = `Swarm Conductor guard: model does not match configured coder ${debugCtx}`;
+    } else {
+      return out({ decision: 'allow' });
+    }
+  } else {
+    // Legacy config: only `readOnly` regex is set (no `coder` field).
+    if (matchesReadOnlyRegex(readOnly, modelName)) {
+      denyPrefix = `Swarm Conductor guard: read-only role ${debugCtx}`;
+    } else {
+      return out({ decision: 'allow' });
+    }
   }
 
   const targetPaths = extractTargetPaths(payload.toolCall?.args);
   if (targetPaths.length === 0) {
     return out({
       decision: 'deny',
-      reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit files without a verifiable target path inside .conductor/.`,
+      reason: `${denyPrefix} cannot edit files without a verifiable target path inside .conductor/.`,
     });
   }
 
@@ -85,14 +133,14 @@ function main() {
     if (isInsideConductor && normalizedRel.toLowerCase() === 'stop-count') {
       return out({
         decision: 'deny',
-        reason: `Swarm Conductor guard: read-only role (${modelName}) cannot modify .conductor/stop-count.`,
+        reason: `${denyPrefix} cannot modify .conductor/stop-count.`,
       });
     }
 
     if (!isInsideConductor) {
       return out({
         decision: 'deny',
-        reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit repository files directly. Delegate code edits to @coder via post_message.`,
+        reason: `${denyPrefix} cannot edit repository files directly. Delegate code edits to @coder via post_message.`,
       });
     }
   }

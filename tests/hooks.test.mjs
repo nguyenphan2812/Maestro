@@ -232,3 +232,131 @@ test('verify.mjs skips verification for read-only Leader model', () => {
     rmSync(ws, { recursive: true, force: true });
   }
 });
+
+test('guard.mjs enforces arbitrary Leader/Coder model names (including regex metacharacters) and logs debug context', () => {
+  const ws = makeTempWorkspace({
+    active: true,
+    leader: 'Claude Opus 5.5 (Medium)',
+    coder: 'Claude Sonnet 4.6 (Medium)',
+  });
+  try {
+    const deniedLeader = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'Claude Opus 5.5 (Medium)',
+      toolCall: { args: { Path: join(ws, 'src', 'index.ts') } },
+    });
+    assert.equal(deniedLeader.decision, 'deny');
+    assert.match(deniedLeader.reason, /Claude Opus 5\.5 \(Medium\)/);
+    assert.match(deniedLeader.reason, /Claude Sonnet 4\.6 \(Medium\)/);
+
+    const allowedLeaderControl = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'Claude Opus 5.5 (Medium)',
+      toolCall: { args: { Path: join(ws, '.conductor', 'plan.md') } },
+    });
+    assert.equal(allowedLeaderControl.decision, 'allow');
+
+    const allowedCoder = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'claude sonnet 4.6 (medium)',
+      toolCall: { args: { Path: join(ws, 'src', 'index.ts') } },
+    });
+    assert.equal(allowedCoder.decision, 'allow');
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test('guard.mjs denies edits when leader and coder are identical in config', () => {
+  const ws = makeTempWorkspace({
+    active: true,
+    leader: 'custom-model-v1+pro',
+    coder: 'CUSTOM-MODEL-V1+PRO',
+  });
+  try {
+    const denied = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'custom-model-v1+pro',
+      toolCall: { args: { Path: join(ws, 'src', 'app.ts') } },
+    });
+    assert.equal(denied.decision, 'deny');
+    assert.match(denied.reason, /leader and coder cannot be the same model/i);
+    assert.match(denied.reason, /received modelName="custom-model-v1\+pro"/);
+    assert.match(denied.reason, /configured coder="CUSTOM-MODEL-V1\+PRO"/);
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});
+
+test('guard.mjs fails closed when active and modelName is missing, unrecognized, or role config is absent', () => {
+  const wsConfigured = makeTempWorkspace({
+    active: true,
+    leader: 'alpha-leader',
+    coder: 'beta-coder',
+  });
+  const wsMissingRoles = makeTempWorkspace({ active: true });
+  try {
+    const missingModel = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsConfigured],
+      toolCall: { args: { Path: 'src/app.ts' } },
+    });
+    assert.equal(missingModel.decision, 'deny');
+    assert.match(missingModel.reason, /received modelName="\(missing\)"/);
+    assert.match(missingModel.reason, /configured coder="beta-coder"/);
+
+    const unknownModel = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsConfigured],
+      modelName: 'gamma-unknown',
+      toolCall: { args: { Path: 'src/app.ts' } },
+    });
+    assert.equal(unknownModel.decision, 'deny');
+    assert.match(unknownModel.reason, /received modelName="gamma-unknown"/);
+    assert.match(unknownModel.reason, /configured coder="beta-coder"/);
+
+    const missingRoles = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsMissingRoles],
+      modelName: 'beta-coder',
+      toolCall: { args: { Path: 'src/app.ts' } },
+    });
+    assert.equal(missingRoles.decision, 'deny');
+    assert.match(missingRoles.reason, /received modelName="beta-coder"/);
+    assert.match(missingRoles.reason, /configured coder="\(unset\)"/);
+  } finally {
+    rmSync(wsConfigured, { recursive: true, force: true });
+    rmSync(wsMissingRoles, { recursive: true, force: true });
+  }
+});
+
+test('verify.mjs skips gates for configured arbitrary leader, but still runs for missing or unrecognized modelName', () => {
+  const ws = makeTempWorkspace({
+    active: true,
+    leader: 'Claude Opus 5.5 (Medium)',
+    coder: 'Claude Sonnet 4.6 (Medium)',
+    gates: [`"${process.execPath}" -e "console.error('gate-fail'); process.exit(1)"`],
+  });
+  try {
+    const skippedLeader = runHook(VERIFY_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'Claude Opus 5.5 (Medium)',
+      terminationReason: 'NO_TOOL_CALL',
+    });
+    assert.deepEqual(skippedLeader, {});
+
+    const missingModel = runHook(VERIFY_SCRIPT, {
+      workspacePaths: [ws],
+      terminationReason: 'NO_TOOL_CALL',
+    });
+    assert.equal(missingModel.decision, 'continue');
+    assert.match(missingModel.reason, /attempt 1\/2/i);
+
+    const unknownModel = runHook(VERIFY_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'unrecognized-model-z',
+      terminationReason: 'NO_TOOL_CALL',
+    });
+    assert.equal(unknownModel.decision, 'continue');
+    assert.match(unknownModel.reason, /attempt 2\/2/i);
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});

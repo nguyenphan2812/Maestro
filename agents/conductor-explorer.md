@@ -2,7 +2,6 @@
 name: conductor-explorer
 description: >-
   Fast read-only repository scout for Swarm Conductor on Antigravity.
-model: flash
 mainAgent: false
 subagent: true
 inheritMcp: true

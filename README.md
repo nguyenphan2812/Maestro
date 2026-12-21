@@ -67,6 +67,8 @@ swarm-conductor/
 
 See [QUICKSTART.md](./QUICKSTART.md) for full instructions. Always install the **entire `skills/` directory** so sibling skills, bundled scripts (`skills/conduct/scripts/`), and templates (`skills/conduct/templates/`) stay together.
 
+> **Claude Code note:** Installing the repository root as a Claude Code plugin is **not yet supported/verified** — install by copying `skills/*` per [adapters/claude-code/README.md](./adapters/claude-code/README.md).
+
 ## Running Tests
 
 Requires **Node.js 18+** (zero npm dependencies):
@@ -81,5 +83,5 @@ node --test tests/hooks.test.mjs tests/scripts.test.mjs
    - **Shell edits bypass `guard.mjs`:** `hooks.json` matches direct file-editing tools (`edit_file|write_file|...`), not shell commands (`run_command`), because read-only roles need shell access for `git diff`, `grep`, and verification gates.
 2. **`diff_audit.mjs` exit code behavior:** `diff_audit.mjs` is an **advisory** pre-scan report and always exits `0` even when Scope Drift or AI Code Tells (such as `as any`, `setTimeout`, or `TODO:`) are found, so reviewers can judge false positives. Use `gate_runner.mjs` (which exits `1` on any non-zero command) for hard pass/fail gates.
 3. **Live runtime verification status (chưa verify):**
-   - **Antigravity live:** `guard.mjs` and `verify.mjs` are verified only via unit tests with mock hook payloads; live Antigravity runtime hook blocking and wrapper loading of `roles.md` are **chưa verify**.
-   - **Claude Code live:** Clean `skills/` copy + external-repo CLI execution (`diff_audit.mjs`, `gate_runner.mjs`) was verified via Node/shell, but live execution inside Claude Code runtime is **chưa verify**.
+   - **Antigravity live:** `guard.mjs` and `verify.mjs` are verified only via unit tests with mock hook payloads; live Antigravity runtime hook blocking, wrapper loading of `roles.md`, and model-name matching between `swarm` and hook payloads (`payload.modelName`) are **chưa verify**.
+   - **Claude Code live:** Clean `skills/` copy + external-repo CLI execution (`diff_audit.mjs`, `gate_runner.mjs`) was verified via Node/shell, but live execution inside Claude Code runtime (and installing as a Claude Code plugin) is **chưa verify**.
