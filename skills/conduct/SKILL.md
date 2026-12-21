@@ -37,8 +37,42 @@ Run a disciplined, anti-bloat engineering pipeline using whatever capabilities y
 
 ---
 
+## Phase Modes (Optional Cross-Platform Handoff)
+
+When invoked **without** a phase argument (`/conduct <task>`), run the full pipeline continuously (Phase 0 → 4) as usual — **except** when `<workspace>/.conductor/progress.md` records an unfinished `Mode: phase` session, in which case do **not** auto-continue: report the current status and print the exact phase command to run next. When invoked with an explicit phase argument (`plan`, `implement`, or `review`), record `Mode: phase` in `.conductor/progress.md` (using `./templates/progress.template.md`), execute only that phase, stop cleanly at the phase boundary, and print the exact next command:
+
+- **`/conduct plan <task>`:**
+  1. Immediately on start (when filesystem access exists), overwrite `<workspace>/.conductor/progress.md` with `Mode: phase`, `Phase: Phase 1 (Plan)`, and `Approval: Plan Pending Approval`, and **delete** `<workspace>/.conductor/review.md` if present (invalidating any prior task's review).
+  2. Run **Phase 1** (Scout → Grill → write `.conductor/plan.md` using `./templates/plan.template.md`, anchored to the exact original user request → Risk-Tiered Critic → Approval Gate).
+  3. Only after user approval (or `auto`), update `.conductor/progress.md` to `Approval: Plan Approved` and `Phase: Phase 2 (Implement)`.
+  4. Stop after Phase 1 without editing repository source files and print the next command: `/conduct implement`.
+- **`/conduct implement`:**
+  1. **Preconditions:** Require `<workspace>/.conductor/plan.md` to exist, `.conductor/progress.md` to record `Approval: Plan Approved`, and `Phase` **not** to be `Escalated`. If missing, `Plan Pending Approval`, or `Escalated`, stop and tell the user the exact required action (`/conduct plan <task>`, approve the plan, or resolve the escalation).
+  2. **Review-state check:** Check `<workspace>/.conductor/review.md` if present:
+     - If `Verdict: Approve` → **stop immediately** and report that the task is already approved/done (do not edit code).
+     - If `Verdict: Request changes` → apply minimal fixes for the listed findings in `.conductor/review.md`.
+     - If absent → implement `.conductor/plan.md`.
+  3. Run **Phase 2** and all Verification Gates. In `Mode: phase`, prefer a single `inherit` coder; if temporary `share`/`branch` swarm workers are used, **merge & `kill` them before stopping** so the main working tree has the complete diff.
+  4. **Gate outcome:**
+     - **All gates exit `0`:** update `.conductor/progress.md` with `Mode: phase`, `Phase: Phase 3 (Review)`, and raw gate exit codes, stop after Phase 2 (do not run Phase 3), and print `/conduct review`.
+     - **Gate failure or blocker:** keep `Phase: Phase 2 (Implement)` (never advance to `Phase 3 (Review)`), record failing exit codes and blockers in `.conductor/progress.md`, perform hook cleanup (`active: false`), stop, and print `/conduct implement` (after resolving the blocker).
+- **`/conduct review`:**
+  1. **Preconditions:** Require `<workspace>/.conductor/plan.md` to exist **and** `.conductor/progress.md` to record `Phase: Phase 3 (Review)`. Otherwise stop and report the current state / required command.
+  2. **Cross-session Oscillation Guard:** Before overwriting `.conductor/review.md`, read any existing `.conductor/review.md` and `Review Rounds` in `.conductor/progress.md` to compare prior round findings.
+  3. Run **Phase 3** (`diff_audit.mjs` + Adversarial Review) and **overwrite** `<workspace>/.conductor/review.md` using `./templates/review-report.template.md` (must include explicit `Verdict: Approve` or `Verdict: Request changes`). Record the round number and key finding titles in `.conductor/progress.md`.
+  4. **Outcome:**
+     - **Oscillation Guard triggered** (same finding recurs in 2 consecutive rounds, or after 3 rounds total): set `Phase: Escalated` in `.conductor/progress.md`, stop, and escalate to the user.
+     - **Review reveals a flaw in `.conductor/plan.md` itself:** update `.conductor/plan.md`, set `.conductor/progress.md` to `Mode: phase`, `Phase: Phase 1 (Plan)`, and `Approval: Plan Pending Approval`, and **present the revised plan for user approval in this session**. Only after the user approves the revised plan, update `.conductor/progress.md` to `Approval: Plan Approved` and `Phase: Phase 2 (Implement)`, stop, and print `/conduct implement` (otherwise leave `Plan Pending Approval` so `/conduct implement` refuses to run).
+     - **`Verdict: Request changes` (code-only fixes):** update `.conductor/progress.md` to `Mode: phase` and `Phase: Phase 2 (Implement)`, stop, and print `/conduct implement`.
+     - **`Verdict: Approve`:** run **Phase 4** (Final Report and mark `Phase: Phase 4 (Done)` in `.conductor/progress.md`).
+- **Hook-state cleanup (`active: false`) & `verify.mjs` ordering:**
+  - Whenever any phase mode enabled `"active": true` in `<workspace>/.conductor/config.json`, Leader **must** set `"active": false` before stopping and returning control to the user — **even on gate failure, blocker, or early abort**.
+  - **Strict ordering with `verify.mjs`:** Ending Leader's turn to wait for `@coder` (`swarm{action:"add"}` / `swarm_wait`) is **not** returning control to the user — keep `"active": true` until `@coder` finishes its turn (so `scripts/verify.mjs` executes on `@coder`'s `Stop` hook, including its gate retries). Only **after** `@coder` has finished/handed back control to Leader, Leader sets `"active": false` as its final cleanup write right before ending its turn to return control to the user and printing the next command.
+
+---
+
 ## Phase 0 — Resume & Capability Check
-1. If filesystem access exists, check `<workspace>/.conductor/progress.md` (if unfinished work exists, read `.conductor/plan.md` + `progress.md` and resume from the recorded step).
+1. If filesystem access exists, check `<workspace>/.conductor/progress.md` (if unfinished work exists and `Mode: phase` is set while `/conduct` was invoked without a phase argument, do **not** auto-continue — report the current status and print the exact next phase command; otherwise read `.conductor/plan.md` + `progress.md` and resume from the recorded step).
 2. If **multi-model swarm board** capability is present, follow [references/swarm-mode.md](./references/swarm-mode.md) §1–§2 before Phase 1.
 
 ## Phase 1 — Scout, Grill, Plan & Plan Critic

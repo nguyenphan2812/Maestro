@@ -42,8 +42,8 @@ Load this reference **only** when running `/conduct` inside **Antigravity** with
    - `readOnly` is kept as a regex-escaped fallback pattern (escaping `. * + ? ^ $ { } ( ) | [ ] \`) for backward compatibility.
 3. **First delegation (no `coder` yet):**
    - Call `swarm{action:"title", title:"<short task>"}` and `swarm{action:"add", name:"coder", model:"<CODER_MODEL>", workspace:"inherit", brief:"..."}`.
-   - Use parallel slices (`coder-1`, `coder-2`, `workspace:"share"`, plan inlined in brief) **only** when 2+ modules share **zero** overlapping files.
-   - End your turn cleanly; if `add` returned a non-empty `open_board`, print it verbatim on its own line.
+   - Use parallel slices (`coder-1`, `coder-2`, `workspace:"share"`, plan inlined in brief) **only** when 2+ modules share **zero** overlapping files (in `Mode: phase`, prefer a single `inherit` coder; if temporary `share`/`branch` workers are used, merge & `kill` them before stopping Phase 2).
+   - End your turn cleanly to wait for `@coder` (**keep `"active": true`** while waiting — ending a turn to wait for `@coder` is not returning control to the user); if `add` returned a non-empty `open_board`, print it verbatim on its own line.
 4. **Subsequent tasks:** Reuse a warm `waiting` coder via `post_message{text:"@coder ..."}` + `swarm_wait{since:<last_seq>}`. If the new task is in an **unrelated module** or the worker handled **≥ 3–4 consecutive tasks**, `kill` it and `add` a fresh one.
 
 ### Coder Brief Template
@@ -59,4 +59,4 @@ ROLE: Execution Coder.
 - **Failure handling:** If `swarm_wait` returns without a coder report, `swarm{action:"status"}` shows error/quota exhaustion, or `@coder` reports a blocker → tell the user and ask how to proceed. **Never silently edit repo files as Leader.**
 - **Subagents:** Invoke `conductor-explorer` (`Model: "inherit"`, Phase 1.1), `conductor-critic` (`Model: "inherit"`, Phase 1.4), and `conductor-reviewer` (`Model: "inherit"`, Phase 3). If a subagent type is not registered, fall back to `research` (for Critic) or `self` (for Reviewer) reading the corresponding section in `skills/conduct/references/roles.md`.
 - **Request changes:** Post ranked deletion-first fixes to `@coder` via `post_message` and wait via `swarm_wait{since:<last_seq>}`.
-- **Cleanup (Phase 4):** Set `"active": false` in `<workspace>/.conductor/config.json`, merge & `kill` any temporary `share`/`branch` workers, and leave the main `coder` worker `waiting` (0 token cost).
+- **Cleanup (Phase 4 / Phase-Mode Stop):** After `@coder` has finished/handed back control, merge & `kill` any temporary `share`/`branch` workers, set `"active": false` in `<workspace>/.conductor/config.json` right before returning control to the user, and leave the main `coder` worker `waiting` (0 token cost).
