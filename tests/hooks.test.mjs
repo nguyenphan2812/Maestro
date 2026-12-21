@@ -133,6 +133,34 @@ test('guard.mjs blocks content-injection bypass, path traversal (.conductor/../s
   }
 });
 
+test('guard.mjs denies when no path field is present or when multiple paths include one outside .conductor/', () => {
+  const ws = makeTempWorkspace({ active: true, readOnly: 'neon|flash' });
+  try {
+    // (a) Missing target path field
+    const noPath = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'gemini-4-neon-medium',
+      toolCall: { args: { Content: '// .conductor/plan.md' } },
+    });
+    assert.equal(noPath.decision, 'deny');
+
+    // (b) Multiple path fields: one inside .conductor/, one outside .conductor/
+    const multiPath = runHook(GUARD_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'gemini-4-neon-medium',
+      toolCall: {
+        args: {
+          Path: '.conductor/plan.md',
+          TargetFile: 'src/app.ts',
+        },
+      },
+    });
+    assert.equal(multiPath.decision, 'deny');
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});
+
 test('verify.mjs allows stop when all gates pass and clears stop-count', () => {
   const ws = makeTempWorkspace({
     active: true,

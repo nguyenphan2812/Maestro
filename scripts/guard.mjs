@@ -10,20 +10,30 @@ const TARGET_PATH_KEYS = [
   'filePath',
   'TargetPath',
   'targetPath',
+  'Paths',
+  'paths',
 ];
 
 function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');
 }
 
-function extractTargetPath(args) {
-  if (!args || typeof args !== 'object') return null;
+function extractTargetPaths(args) {
+  if (!args || typeof args !== 'object') return [];
+  const paths = [];
   for (const key of TARGET_PATH_KEYS) {
-    if (typeof args[key] === 'string' && args[key].trim()) {
-      return args[key].trim();
+    const val = args[key];
+    if (typeof val === 'string' && val.trim()) {
+      paths.push(val.trim());
+    } else if (Array.isArray(val)) {
+      for (const item of val) {
+        if (typeof item === 'string' && item.trim()) {
+          paths.push(item.trim());
+        }
+      }
     }
   }
-  return null;
+  return paths;
 }
 
 function main() {
@@ -53,8 +63,8 @@ function main() {
     return out({ decision: 'allow' });
   }
 
-  const targetPath = extractTargetPath(payload.toolCall?.args);
-  if (!targetPath) {
+  const targetPaths = extractTargetPaths(payload.toolCall?.args);
+  if (targetPaths.length === 0) {
     return out({
       decision: 'deny',
       reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit files without a verifiable target path inside .conductor/.`,
@@ -62,30 +72,32 @@ function main() {
   }
 
   const conductorDir = resolve(workspaceRoot, '.conductor');
-  const resolvedTarget = resolve(workspaceRoot, targetPath);
-  const relToConductor = relative(conductorDir, resolvedTarget);
-  const normalizedRel = relToConductor.replace(/\\/g, '/');
+  for (const targetPath of targetPaths) {
+    const resolvedTarget = resolve(workspaceRoot, targetPath);
+    const relToConductor = relative(conductorDir, resolvedTarget);
+    const normalizedRel = relToConductor.replace(/\\/g, '/');
 
-  const isInsideConductor =
-    normalizedRel !== '' &&
-    !normalizedRel.startsWith('..') &&
-    !isAbsolute(relToConductor);
+    const isInsideConductor =
+      normalizedRel !== '' &&
+      !normalizedRel.startsWith('..') &&
+      !isAbsolute(relToConductor);
 
-  if (isInsideConductor && normalizedRel.toLowerCase() === 'stop-count') {
-    return out({
-      decision: 'deny',
-      reason: `Swarm Conductor guard: read-only role (${modelName}) cannot modify .conductor/stop-count.`,
-    });
+    if (isInsideConductor && normalizedRel.toLowerCase() === 'stop-count') {
+      return out({
+        decision: 'deny',
+        reason: `Swarm Conductor guard: read-only role (${modelName}) cannot modify .conductor/stop-count.`,
+      });
+    }
+
+    if (!isInsideConductor) {
+      return out({
+        decision: 'deny',
+        reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit repository files directly. Delegate code edits to @coder via post_message.`,
+      });
+    }
   }
 
-  if (isInsideConductor) {
-    return out({ decision: 'allow' });
-  }
-
-  return out({
-    decision: 'deny',
-    reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit repository files directly. Delegate code edits to @coder via post_message.`,
-  });
+  return out({ decision: 'allow' });
 }
 
 try {
