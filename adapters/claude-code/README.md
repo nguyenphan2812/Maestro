@@ -1,6 +1,6 @@
 # Claude Code Adapter
 
-Maestro's 3 skills (`maestro`, `grill-and-plan`, `code-review`) run natively in **Claude Code** in **Mode B (Subagent Mode)**.
+Maestro's 4 skills (`maestro`, `grill-and-plan`, `code-review`, `improve-codebase`) run natively in **Claude Code** in **Mode B (Subagent Mode)**.
 
 ## 1. Install the Full `skills/` Directory
 
@@ -20,6 +20,7 @@ You can now invoke any skill independently:
 - `/maestro <task>` — Full pipeline (Scout → Grill/Plan → Critic → Implement → Gates → Fresh-Context Review)
 - `/grill-and-plan <task>` — Read-only design interview, collapse-tested plan, and plan critic
 - `/code-review` — Adversarial diff review with Collapse Test & falsification log
+- `/improve-codebase` — Architecture deepening audit (shallow modules, deletion test, HTML report & ADR/glossary grilling)
 
 ## 2. Optional: Fresh-Context Subagents
 

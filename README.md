@@ -2,13 +2,14 @@
 
 A **generic, capability-driven software engineering skill suite** designed to work across any AI coding agent.
 
-**Install unit:** Always install the **entire `skills/` directory** as a unit (single-skill installation is not supported). Once installed, you can invoke any of the 3 skills independently:
+**Install unit:** Always install the **entire `skills/` directory** as a unit (single-skill installation is not supported). Once installed, you can invoke any of the 4 skills independently:
 
 | Skill | Purpose | Edits Source Files? |
 | :--- | :--- | :---: |
 | **`/maestro`** | Full engineering pipeline: Scout → Grill & Plan → Risk-Tiered Critic → Surgical Implementation → Raw Verification Gates → Adversarial Code Review | Phase 2 only |
 | **`/grill-and-plan`** | Read-only codebase scout, one-at-a-time design interview, Collapse-Tested plan, Pre-Mortem, and Plan Critic | Never |
 | **`/code-review`** | High-precision adversarial diff review with 3-step self-disproof, 4-question Collapse Test, anti-bloat rules, and raw gate verification | Never |
+| **`/improve-codebase`** | Architectural deepening audit (shallow modules, deletion test, seams/adapters) with interactive HTML report and `CONTEXT.md`/ADR grilling | Docs only (`CONTEXT.md`/`docs/adr/`) |
 
 ---
 
@@ -48,7 +49,8 @@ maestro/
 │   │   │   └── gate_runner.mjs        # Universal CLI: Verification gate runner (raw exit codes)
 │   │   └── templates/                 # plan, progress, critic-report, review-report, final-report
 │   ├── grill-and-plan/                # Standalone Scout → Grill → Plan → Critic skill
-│   └── code-review/                   # Standalone adversarial review & anti-bloat catalog
+│   ├── code-review/                   # Standalone adversarial review & anti-bloat catalog
+│   └── improve-codebase/              # Standalone architecture deepening audit & HTML report skill
 ├── assets/
 │   ├── examples/                      # Worked end-to-end walkthrough
 │   └── benchmarks/                    # 6-task A/B benchmark suite & 12-point scorecard

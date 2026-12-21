@@ -15,3 +15,6 @@ skills:
   - name: "code-review"
     path: "../../skills/code-review/SKILL.md"
     description: "Adversarial code review with falsification checks, anti-bloat/Collapse Test, and raw verification gate auditing."
+  - name: "improve-codebase"
+    path: "../../skills/improve-codebase/SKILL.md"
+    description: "Find deepening opportunities in a codebase (shallow modules, deletion test, seams/adapters) with visual HTML report and interactive grilling."
