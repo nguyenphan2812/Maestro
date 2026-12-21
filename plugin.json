@@ -1,20 +1,22 @@
 {
   "name": "swarm-conductor",
   "displayName": "Swarm Conductor",
-  "version": "0.2.0",
-  "description": "Multi-model Swarm Conductor orchestrating Leader, Coder, Fact Explorer, Fresh-Context Plan Critic, and Fresh-Context Reviewer with PreToolUse read-only guard, Stop gate verifier, optional GitNexus code-graph acceleration, bundled code-review, and lazy model fallback.",
+  "version": "0.3.0",
+  "description": "All-in-one cross-agent engineering suite: /conduct (full Scout -> Grill & Plan -> Critic -> Implement -> Verify -> Review pipeline), standalone /grill-and-plan, and standalone adversarial /code-review. Works on Claude Code, Codex, Cursor, Windsurf, Gemini CLI, OpenCode, and Antigravity (with native multi-model Swarm + PreToolUse/Stop hooks).",
   "repository": "https://github.com/nguyenphan2812/Swarm-Conductor",
   "suggestedPrompts": [
     "/conduct Implement a new feature following the repo conventions",
-    "/conduct auto Fix the failing test suite and clean up regressions",
-    "/conduct Refactor this module to remove duplication and wrappers"
+    "/grill-and-plan Design a safe refactor for this module before coding",
+    "/code-review Review current changes for regressions, blast radius, and bloat"
   ],
   "keywords": [
     "swarm",
     "conductor",
-    "multi-model",
-    "orchestrator",
+    "grill-and-plan",
     "code-review",
+    "multi-model",
+    "agent-skills",
+    "anti-bloat",
     "hooks"
   ]
 }

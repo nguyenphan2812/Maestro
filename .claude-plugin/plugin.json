@@ -1,0 +1,15 @@
+{
+  "name": "swarm-conductor",
+  "version": "0.3.0",
+  "description": "All-in-one cross-agent engineering suite: /conduct (Scout -> Grill & Plan -> Critic -> Implement -> Gates -> Adversarial Review), standalone /grill-and-plan, and standalone /code-review with zero-dependency automated diff & gate auditors.",
+  "author": {
+    "name": "Swarm Conductor"
+  },
+  "repository": "https://github.com/nguyenphan2812/Swarm-Conductor",
+  "license": "MIT",
+  "skills": [
+    "skills/conduct",
+    "skills/grill-and-plan",
+    "skills/code-review"
+  ]
+}

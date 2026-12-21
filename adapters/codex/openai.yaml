@@ -1,0 +1,17 @@
+# OpenAI Codex / AgentSkills Adapter Metadata
+# Copy or link skills/* into your Codex skills directory (~/.codex/skills/ or .agents/skills/).
+interface:
+  display_name: "Swarm Conductor"
+  short_description: "Universal Grill & Plan, Collapse-Tested Implementation, and Adversarial Code Review skill suite."
+  default_prompt: "Use the conduct skill (or grill-and-plan / code-review independently) for this task."
+
+skills:
+  - name: "conduct"
+    path: "../../skills/conduct/SKILL.md"
+    description: "Full multi-phase engineering pipeline (Scout -> Grill & Plan -> Critic -> Implement -> Gates -> Adversarial Review)."
+  - name: "grill-and-plan"
+    path: "../../skills/grill-and-plan/SKILL.md"
+    description: "Read-only codebase scout, one-at-a-time design interview, collapse-tested plan, and risk-tiered plan critic."
+  - name: "code-review"
+    path: "../../skills/code-review/SKILL.md"
+    description: "Adversarial code review with falsification checks, anti-bloat/Collapse Test, and raw verification gate auditing."
