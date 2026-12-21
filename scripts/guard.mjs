@@ -1,8 +1,29 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
+
+const TARGET_PATH_KEYS = [
+  'Path',
+  'path',
+  'TargetFile',
+  'targetFile',
+  'file_path',
+  'filePath',
+  'TargetPath',
+  'targetPath',
+];
 
 function out(obj) {
   process.stdout.write(JSON.stringify(obj) + '\n');
+}
+
+function extractTargetPath(args) {
+  if (!args || typeof args !== 'object') return null;
+  for (const key of TARGET_PATH_KEYS) {
+    if (typeof args[key] === 'string' && args[key].trim()) {
+      return args[key].trim();
+    }
+  }
+  return null;
 }
 
 function main() {
@@ -15,7 +36,7 @@ function main() {
 
   let cfg;
   try {
-    cfg = JSON.parse(readFileSync(join(workspaceRoot, '.conductor', 'config.json'), 'utf8'));
+    cfg = JSON.parse(readFileSync(resolve(workspaceRoot, '.conductor', 'config.json'), 'utf8'));
   } catch {
     return out({ decision: 'allow' });
   }
@@ -32,8 +53,32 @@ function main() {
     return out({ decision: 'allow' });
   }
 
-  const argsStr = JSON.stringify(payload.toolCall?.args ?? {}).replace(/\\\\/g, '/').replace(/\\/g, '/');
-  if (argsStr.includes('.conductor/')) {
+  const targetPath = extractTargetPath(payload.toolCall?.args);
+  if (!targetPath) {
+    return out({
+      decision: 'deny',
+      reason: `Swarm Conductor guard: read-only role (${modelName}) cannot edit files without a verifiable target path inside .conductor/.`,
+    });
+  }
+
+  const conductorDir = resolve(workspaceRoot, '.conductor');
+  const resolvedTarget = resolve(workspaceRoot, targetPath);
+  const relToConductor = relative(conductorDir, resolvedTarget);
+  const normalizedRel = relToConductor.replace(/\\/g, '/');
+
+  const isInsideConductor =
+    normalizedRel !== '' &&
+    !normalizedRel.startsWith('..') &&
+    !isAbsolute(relToConductor);
+
+  if (isInsideConductor && normalizedRel.toLowerCase() === 'stop-count') {
+    return out({
+      decision: 'deny',
+      reason: `Swarm Conductor guard: read-only role (${modelName}) cannot modify .conductor/stop-count.`,
+    });
+  }
+
+  if (isInsideConductor) {
     return out({ decision: 'allow' });
   }
 
