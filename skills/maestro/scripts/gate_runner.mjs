@@ -15,7 +15,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const GATE_TIMEOUT_MS = 240_000;
-const TAIL_CHARS = 1200;
+const HEAD_CHARS = 900;
+const TAIL_CHARS = 900;
+
+function formatFailureExcerpt(text) {
+  if (!text) return '';
+  if (text.length <= HEAD_CHARS + TAIL_CHARS + 64) return text;
+  const omitted = text.length - HEAD_CHARS - TAIL_CHARS;
+  return `${text.slice(0, HEAD_CHARS)}\n... (${omitted} chars omitted) ...\n${text.slice(-TAIL_CHARS)}`;
+}
 
 function parseArgs(argv) {
   const opts = { cwd: process.cwd(), cmds: [], json: false };
@@ -74,7 +82,7 @@ function main() {
     if (!passed) failedCount++;
 
     const combined = `${res.stdout ?? ''}\n${res.stderr ?? ''}${res.error ? `\n${res.error.message}` : ''}`.trim();
-    const tail = !passed ? (combined.length > TAIL_CHARS ? combined.slice(-TAIL_CHARS) : combined) : '';
+    const tail = !passed ? formatFailureExcerpt(combined) : '';
 
     results.push({ cmd, exitCode, passed, durationMs, tail });
   }
@@ -99,7 +107,7 @@ function main() {
       lines.push(`| \`${r.cmd}\` | \`${r.exitCode}\` | ${r.passed ? 'PASS' : 'FAIL'} | ${r.durationMs}ms |`);
     }
     for (const r of results.filter((x) => !x.passed)) {
-      lines.push('', `### Failure Tail: \`${r.cmd}\` (exit ${r.exitCode})`, '```text', r.tail || '(no output)', '```');
+      lines.push('', `### Failure Excerpt: \`${r.cmd}\` (exit ${r.exitCode})`, '```text', r.tail || '(no output)', '```');
     }
     process.stdout.write(lines.join('\n') + '\n');
   }

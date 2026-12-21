@@ -11,6 +11,7 @@
 | Create | `path/to/new-file.ts` | <Only if it passes the 4-question Collapse Test> |
 
 - **Reused Repo Symbols:** `existingUtil()` (`src/utils/x.ts:12`), `SharedType` (`src/types/y.ts:4`)
+- **Required Reading (Scoped):** `<only relevant rules/ADR/pattern-mirror files for touched areas, or "None">`
 - **New Dependencies:** None *(or exact package + justification)*
 
 ## 3. Pre-Mortem & Risk Verdict

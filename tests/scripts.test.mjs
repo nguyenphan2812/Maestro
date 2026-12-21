@@ -121,6 +121,24 @@ test('gate_runner.mjs passes when all CLI commands exit 0 and fails with tail on
     assert.equal(failOut.failed, 1);
     assert.equal(failOut.results[0].exitCode, 2);
     assert.match(failOut.results[0].tail, /lint failed/);
+
+    const longFailRes = spawnSync(
+      process.execPath,
+      [
+        GATE_RUNNER,
+        '--cwd',
+        dir,
+        '--cmd',
+        `"${process.execPath}" -e "console.error('ROOT_ERROR_LINE\\n' + 'x'.repeat(3000) + '\\nFINAL_SUMMARY_LINE'); process.exit(1)"`,
+        '--json',
+      ],
+      { encoding: 'utf8', timeout: 15_000 }
+    );
+    assert.equal(longFailRes.status, 1);
+    const longFailOut = JSON.parse(longFailRes.stdout);
+    assert.match(longFailOut.results[0].tail, /ROOT_ERROR_LINE/);
+    assert.match(longFailOut.results[0].tail, /FINAL_SUMMARY_LINE/);
+    assert.match(longFailOut.results[0].tail, /chars omitted/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
