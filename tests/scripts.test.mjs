@@ -49,6 +49,7 @@ test('diff_audit.mjs detects AI code tells and scope drift against .conductor/pl
 
     assert.equal(out.ok, true);
     assert.equal(out.summary.planChecked, true);
+    assert.equal(out.summary.additions, 4); // 3 added lines in src/app.ts + 1 line in untracked src/unplanned.ts
     assert.deepEqual(out.scopeDrift, ['src/unplanned.ts']);
     const tellIds = out.tells.map((t) => t.id);
     assert.ok(tellIds.includes('ts-any-cast'));

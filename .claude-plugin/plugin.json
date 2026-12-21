@@ -8,8 +8,8 @@
   "repository": "https://github.com/nguyenphan2812/Swarm-Conductor",
   "license": "MIT",
   "skills": [
-    "skills/conduct",
-    "skills/grill-and-plan",
-    "skills/code-review"
+    "./skills/conduct",
+    "./skills/grill-and-plan",
+    "./skills/code-review"
   ]
 }

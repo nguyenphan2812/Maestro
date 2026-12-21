@@ -1,7 +1,7 @@
 ---
 name: code-review
 description: Universal high-precision code review skill adaptable to any project and stack (Frontend, Mobile, Backend, Fullstack, Microservices, Libraries). Enforces adversarial finding verification, forced cross-boundary probes, dimension-specific refutation, behavioral-diff analysis, strict anti-over-engineering gates, redundant-code ("code thừa") elimination, unnecessary-intermediary ("Collapse Test") detection, safe simplification rules, iterative re-review tracking, and raw-log verification.
-allowed-tools: Read, Grep, Glob, Bash
+allowed-tools: Read, Grep, Glob
 ---
 
 # Universal High-Precision Code Review & Anti-Bloat Guide

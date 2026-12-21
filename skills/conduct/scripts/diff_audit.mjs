@@ -109,7 +109,7 @@ function scanAddedLines(diffText) {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const statusRes = runGit(['status', '--short'], opts.cwd);
+  const statusRes = runGit(['status', '--short', '-uall'], opts.cwd);
   if (statusRes.error || statusRes.status !== 0) {
     const errOut = {
       ok: false,
@@ -141,15 +141,18 @@ function main() {
   const unstaged = runGit(['diff', '--unified=0'], opts.cwd);
   const staged = runGit(['diff', '--cached', '--unified=0'], opts.cwd);
   const combinedDiff = `${staged.stdout ?? ''}\n${unstaged.stdout ?? ''}`;
-  const { additions, deletions, findings } = scanAddedLines(combinedDiff);
+  let { additions, deletions, findings } = scanAddedLines(combinedDiff);
 
-  // Also scan untracked text files for tells
+  // Also scan untracked text files for tells and count their lines in additions
   for (const relPath of untrackedFiles) {
     try {
       const fullPath = join(opts.cwd, relPath);
       const text = readFileSync(fullPath, 'utf8');
       if (text.includes('\0')) continue; // skip binary
       const lines = text.split(/\r?\n/);
+      const lineCount =
+        text.length === 0 ? 0 : lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
+      additions += lineCount;
       for (let idx = 0; idx < lines.length; idx++) {
         for (const tell of CODE_TELLS) {
           if (tell.re.test(lines[idx])) {
