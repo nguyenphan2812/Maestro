@@ -13,7 +13,7 @@ description: >-
 Turn ambiguous feature, refactor, or bug-fix requests into a **lean, verified, collapse-tested engineering plan** before writing a single line of code. Works on **any AI coding agent** (single-agent, subagent-capable, or multi-model swarm).
 
 ## Core Rules
-1. **Read-Only Planning Phase:** Never edit repository source files while running `/grill-and-plan`. Only write planning artifacts (`.maestro/plan.md` and `.maestro/progress.md`) when the workspace uses `.maestro/`, or output the plan directly in chat if the user prefers inline output.
+1. **Read-Only Planning Phase:** Never edit repository source files while running `/grill-and-plan`. Only write planning artifacts (`.maestro/plan.md` and `.maestro/progress.md`) when the workspace uses `.maestro/`, or output the plan directly in chat if the user prefers inline output. When creating `.maestro/` in a git repo, automatically add `.maestro/` to the local git exclude file (`git rev-parse --git-path info/exclude`, typically `.git/info/exclude`) if not already ignored (`git check-ignore -q .maestro/`) — never dirty tracked `.gitignore`.
 2. **Verify Code Before Asking:** Never ask the user a question the codebase already answers. Read actual files, callers, types, and repo rules (`CLAUDE.md`, `AGENTS.md`) first.
 3. **Zero-Bloat & Collapse Test:** Reuse existing repo symbols. Forbid speculative abstractions, pass-through wrappers, 1:1 identity mappers, synced derived state, and mixed-responsibility UI components. See [references/grill-and-collapse.md](./references/grill-and-collapse.md).
 4. **Language:** Reply in the user's language while keeping file paths, symbol names, and commands exact.

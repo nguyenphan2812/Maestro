@@ -33,7 +33,7 @@ Run a disciplined, anti-bloat engineering pipeline using whatever capabilities y
 2. **Zero-Bloat, Collapse Test & Component API:** Reuse existing repo symbols; forbid speculative abstractions, pass-through wrappers, 1:1 identity mappers, and synced derived state. For UI components: separate **leaf display-only**, **container (`children`)**, and **interactive control**; one way to do one thing (no dual `label` + `children`); add props only for real callers; sync visuals via shared tokens; never hardcode parent-layout styles (`alignSelf`/`margin`/`flex`). Follow repo `CLAUDE.md`/`AGENTS.md`.
 3. **Language:** Reply in the user's language while keeping file paths, symbols, and commands exact.
 4. **Small-Task Bypass:** If the task touches ≤ ~3 local files with zero architectural, contract, or security impact and no design ambiguity, skip heavy ceremony and implement directly (still run verification gates when shell is available).
-5. **Context Hygiene:** When filesystem access exists, maintain `<workspace>/.maestro/progress.md` (≤ 30 lines, see `./templates/progress.template.md`) so work survives compaction or session resets.
+5. **Context Hygiene:** When filesystem access exists, maintain `<workspace>/.maestro/progress.md` (≤ 30 lines, see `./templates/progress.template.md`) so work survives compaction or session resets. The first time you create/write inside `<workspace>/.maestro/` in a git repo (while `config.json` is not active), automatically add `.maestro/` to the repo's local git exclude file (`git rev-parse --git-path info/exclude`, typically `.git/info/exclude`) if not already ignored (`git check-ignore -q .maestro/`) — never dirty tracked `.gitignore`.
 
 ---
 
