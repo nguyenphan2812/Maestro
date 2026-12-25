@@ -33,7 +33,7 @@ Run a disciplined, anti-bloat engineering pipeline using whatever capabilities y
 2. **Zero-Bloat, Collapse Test & Component API:** Reuse existing repo symbols; forbid speculative abstractions, pass-through wrappers, 1:1 identity mappers, and synced derived state. For UI components: separate **leaf display-only**, **container (`children`)**, and **interactive control**; one way to do one thing (no dual `label` + `children`); add props only for real callers; sync visuals via shared tokens; never hardcode parent-layout styles (`alignSelf`/`margin`/`flex`). Follow repo `CLAUDE.md`/`AGENTS.md`.
 3. **Language:** Reply in the user's language while keeping file paths, symbols, and commands exact.
 4. **Small-Task Bypass:** If the task touches ≤ ~3 local files with zero architectural, contract, or security impact and no design ambiguity, skip heavy ceremony and implement directly (still run verification gates when shell is available).
-5. **Context Hygiene:** When filesystem access exists, maintain `<workspace>/.maestro/progress.md` (≤ 30 lines, see `./templates/progress.template.md`) so work survives compaction or session resets. The first time you create/write inside `<workspace>/.maestro/` in a git repo (while `config.json` is not active), automatically add `.maestro/` to the repo's local git exclude file (`git rev-parse --git-path info/exclude`, typically `.git/info/exclude`) if not already ignored (`git check-ignore -q .maestro/`) — never dirty tracked `.gitignore`.
+5. **Context Hygiene & Multi-Task Isolation:** When filesystem access exists, maintain per-task state under `<workspace>/.maestro/tasks/<slug>/` (`plan.md`, `progress.md` ≤ 30 lines, `review.md`) when running concurrent tasks — or `<workspace>/.maestro/` for single-task sessions. The first time you create/write inside `<workspace>/.maestro/` in a git repo (while `config.json` is not active), automatically add `.maestro/` to the repo's local git exclude file (`git rev-parse --git-path info/exclude`, typically `.git/info/exclude`) if not already ignored (`git check-ignore -q .maestro/`) — never dirty tracked `.gitignore`.
 
 ---
 
@@ -71,8 +71,13 @@ When invoked **without** a phase argument (`/maestro <task>`), run the full pipe
 
 ---
 
-## Phase 0 — Resume & Capability Check
-1. If filesystem access exists, check `<workspace>/.maestro/progress.md` (if unfinished work exists and `Mode: phase` is set while `/maestro` was invoked without a phase argument, do **not** auto-continue — report the current status and print the exact next phase command; otherwise read `.maestro/plan.md` + `progress.md` and resume from the recorded step).
+## Phase 0 — Resume, Multi-Task Collision & Capability Check
+1. If filesystem access exists, check `<workspace>/.maestro/progress.md` (and `<workspace>/.maestro/config.json` `activeTasks`).
+   - **Concurrent Task Collision Check:** If `config.json` shows another task currently active (`activeTasks` has another `<slug>`, or legacy `active: true` for a different task) and the user is starting a **new** task: ask **once** via `ask_question`:
+     - `(Recommended) Isolate in a dedicated git worktree` → run `node "<MAESTRO_SKILL_DIR>/scripts/worktree.mjs" create --cwd "<workspace>" --slug "<slug>" --json` and run Phases 1–4 inside that worktree (offer `worktree.mjs remove` after merge/PR in Phase 4).
+     - `Share workspace with per-task namespace (.maestro/tasks/<slug>/)` → store this task's `plan.md`, `progress.md`, and `review.md` under `.maestro/tasks/<slug>/`, register `<slug>` (with `gates` and claimed `files`) in `.maestro/config.json` `activeTasks`, and warn immediately in Phase 1 if any planned file overlaps another active task's `files`.
+     - `Wait for the active task to finish` → stop cleanly.
+   - If unfinished work exists for the **same** task and `Mode: phase` is set while `/maestro` was invoked without a phase argument, do **not** auto-continue — report the current status and print the exact next phase command; otherwise read its `plan.md` + `progress.md` and resume from the recorded step.
 2. If **multi-model swarm board** capability is present, follow [references/swarm-mode.md](./references/swarm-mode.md) §1–§2 before Phase 1.
 
 ## Phase 1 — Scout, Grill, Plan & Plan Critic
@@ -88,7 +93,7 @@ When invoked **without** a phase argument (`/maestro <task>`), run the full pipe
 - **Without filesystem/shell:** Output exact surgical diffs/code blocks and list the exact verification commands for the user to run locally.
 
 ## Phase 3 — Adversarial Review Loop
-1. **Automated Pre-Scan (when `<MAESTRO_SKILL_DIR>`, Node, and git are available):** Run `node "<MAESTRO_SKILL_DIR>/scripts/diff_audit.mjs" --cwd "<workspace>"` to flag Scope Drift against `.maestro/plan.md` and AI Code Tells. Skip gracefully if Node/git or `<MAESTRO_SKILL_DIR>` is unavailable.
+1. **Automated Pre-Scan (when `<MAESTRO_SKILL_DIR>`, Node, and git are available):** Run `node "<MAESTRO_SKILL_DIR>/scripts/diff_audit.mjs" --cwd "<workspace>"` (pass `--task "<slug>"` when using `.maestro/tasks/<slug>/` so files claimed by other active tasks are separated and file overlaps are flagged) to flag Scope Drift against `plan.md` and AI Code Tells. Skip gracefully if Node/git or `<MAESTRO_SKILL_DIR>` is unavailable.
 2. **Adversarial Review:** Follow **Section 4 (Adversarial Reviewer)** of [references/roles.md](./references/roles.md) via a fresh-context subagent (if available) or explicit Self-Review pass.
    - Load sibling `<MAESTRO_SKILL_DIR>/../code-review/SKILL.md` when accessible; if the sibling path is not accessible, use the fallback checklist inside `./references/roles.md` §4.
    - Pass/anchor on: (a) the exact original user request, (b) `.maestro/plan.md`, and (c) previous round findings on Round 2+.

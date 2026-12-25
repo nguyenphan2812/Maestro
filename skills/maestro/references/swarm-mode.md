@@ -28,17 +28,25 @@ Load this reference **only** when running `/maestro` inside **Antigravity** with
 
 ## 3. Hook-Enforced Read-Only Guard & Delegation (Phase 2)
 1. **Leader never edits repo files** (enforced by `PreToolUse` hook `scripts/guard.mjs`; only `.maestro/` is writable by Leader).
-2. Write `<workspace>/.maestro/config.json`:
+2. Update `<workspace>/.maestro/config.json` (preserving any other concurrent entries in `activeTasks`):
    ```json
    {
      "active": true,
      "leader": "<EXACT_LEADER_MODEL>",
      "coder": "<EXACT_CODER_MODEL>",
      "readOnly": "<REGEX_ESCAPED_LEADER_MODEL>",
-     "gates": ["<cmd1>", "<cmd2>"]
+     "gates": ["<cmd1>", "<cmd2>"],
+     "activeTasks": {
+       "<task-slug>": {
+         "gates": ["<cmd1>", "<cmd2>"],
+         "files": ["src/example.ts"],
+         "updatedAt": "<ISO-8601>"
+       }
+     }
    }
    ```
    - `leader` and `coder` are matched by **exact case-insensitive trimmed string comparison** in `scripts/guard.mjs` and `scripts/verify.mjs` and **must not be identical**.
+   - `activeTasks` is ref-counted by `scripts/guard.mjs` and `scripts/verify.mjs`: hooks stay active as long as `activeTasks` has ≥ 1 entry (legacy configs without `activeTasks` fall back to `active: true`).
    - `readOnly` is kept as a regex-escaped fallback pattern (escaping `. * + ? ^ $ { } ( ) | [ ] \`) for backward compatibility.
 3. **First delegation (no `coder` yet):**
    - Call `swarm{action:"title", title:"<short task>"}` and `swarm{action:"add", name:"coder", model:"<CODER_MODEL>", workspace:"inherit", brief:"..."}`.
@@ -59,4 +67,4 @@ ROLE: Execution Coder.
 - **Failure handling:** If `swarm_wait` returns without a coder report, `swarm{action:"status"}` shows error/quota exhaustion, or `@coder` reports a blocker → tell the user and ask how to proceed. **Never silently edit repo files as Leader.**
 - **Subagents:** Invoke `maestro-explorer` (`Model: "inherit"`, Phase 1.1), `maestro-critic` (`Model: "inherit"`, Phase 1.4), and `maestro-reviewer` (`Model: "inherit"`, Phase 3). If a subagent type is not registered, fall back to `research` (for Critic) or `self` (for Reviewer) reading the corresponding section in `skills/maestro/references/roles.md`.
 - **Request changes:** Post ranked deletion-first fixes to `@coder` via `post_message` and wait via `swarm_wait{since:<last_seq>}`.
-- **Cleanup (Phase 4 / Phase-Mode Stop):** After `@coder` has finished/handed back control, merge & `kill` any temporary `share`/`branch` workers, set `"active": false` in `<workspace>/.maestro/config.json` right before returning control to the user, and leave the main `coder` worker `waiting` (0 token cost).
+- **Cleanup (Phase 4 / Phase-Mode Stop):** After `@coder` has finished/handed back control, merge & `kill` any temporary `share`/`branch` workers, remove **only this task's `<task-slug>`** from `activeTasks` in `<workspace>/.maestro/config.json` (setting `"active": false` only when `activeTasks` becomes empty) right before returning control to the user, and leave the main `coder` worker `waiting` (0 token cost). If running in a dedicated worktree created via `worktree.mjs`, offer merge/PR and `worktree.mjs remove`.

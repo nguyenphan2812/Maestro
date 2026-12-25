@@ -360,3 +360,94 @@ test('verify.mjs skips gates for configured arbitrary leader, but still runs for
     rmSync(ws, { recursive: true, force: true });
   }
 });
+
+test('guard.mjs uses ref-counted activeTasks and blocks nested task stop-count edits', () => {
+  const wsActive = makeTempWorkspace({
+    active: false,
+    leader: 'alpha-leader',
+    coder: 'beta-coder',
+    activeTasks: {
+      'feat-a': { gates: [], files: ['src/a.ts'] },
+    },
+  });
+  const wsEmpty = makeTempWorkspace({
+    active: true,
+    leader: 'alpha-leader',
+    coder: 'beta-coder',
+    activeTasks: {},
+  });
+  try {
+    // Active because activeTasks has 1 entry
+    const deniedRepo = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsActive],
+      modelName: 'alpha-leader',
+      toolCall: { args: { Path: 'src/a.ts' } },
+    });
+    assert.equal(deniedRepo.decision, 'deny');
+
+    // Allowed inside .maestro/tasks/<slug>/plan.md
+    const allowedTaskPlan = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsActive],
+      modelName: 'alpha-leader',
+      toolCall: { args: { Path: '.maestro/tasks/feat-a/plan.md' } },
+    });
+    assert.equal(allowedTaskPlan.decision, 'allow');
+
+    // Denied nested stop-count
+    const deniedNestedStop = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsActive],
+      modelName: 'alpha-leader',
+      toolCall: { args: { Path: '.maestro/tasks/feat-a/stop-count' } },
+    });
+    assert.equal(deniedNestedStop.decision, 'deny');
+    assert.match(deniedNestedStop.reason, /stop-count/i);
+
+    // Inactive when activeTasks is explicitly empty
+    const allowedWhenEmpty = runHook(GUARD_SCRIPT, {
+      workspacePaths: [wsEmpty],
+      modelName: 'alpha-leader',
+      toolCall: { args: { Path: 'src/a.ts' } },
+    });
+    assert.equal(allowedWhenEmpty.decision, 'allow');
+  } finally {
+    rmSync(wsActive, { recursive: true, force: true });
+    rmSync(wsEmpty, { recursive: true, force: true });
+  }
+});
+
+test('verify.mjs merges gates across activeTasks and skips when activeTasks is empty', () => {
+  const ws = makeTempWorkspace({
+    leader: 'alpha-leader',
+    coder: 'beta-coder',
+    activeTasks: {
+      'task-a': { gates: [`"${process.execPath}" -e "process.exit(0)"`] },
+      'task-b': { gates: [`"${process.execPath}" -e "console.error('task-b-fail'); process.exit(1)"`] },
+    },
+  });
+  const wsEmpty = makeTempWorkspace({
+    active: true,
+    leader: 'alpha-leader',
+    coder: 'beta-coder',
+    gates: [`"${process.execPath}" -e "process.exit(1)"`],
+    activeTasks: {},
+  });
+  try {
+    const res = runHook(VERIFY_SCRIPT, {
+      workspacePaths: [ws],
+      modelName: 'beta-coder',
+      terminationReason: 'NO_TOOL_CALL',
+    });
+    assert.equal(res.decision, 'continue');
+    assert.match(res.reason, /task-b-fail/);
+
+    const skippedEmpty = runHook(VERIFY_SCRIPT, {
+      workspacePaths: [wsEmpty],
+      modelName: 'beta-coder',
+      terminationReason: 'NO_TOOL_CALL',
+    });
+    assert.deepEqual(skippedEmpty, {});
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+    rmSync(wsEmpty, { recursive: true, force: true });
+  }
+});

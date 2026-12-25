@@ -2,6 +2,10 @@
 
 - **Verdict:** `Approve` | `Request changes`
 - **Change-Set Inspected:** `git status --short` (`<N>` modified, `<M>` untracked)
+- **Coverage:** `<reviewed>/<total>` files reviewed (`<skipped>` skipped — list file + reason if > 0)
+
+## Material Behavior Changes *(Omit if none)*
+- `<caller / workflow>`: `<before>` → `<now>` (`<path:line>`).
 
 ## Findings (Ranked by Severity)
 *(Must be empty of `Critical`, `High`, and `Medium` to output `Approve`.)*

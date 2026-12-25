@@ -70,7 +70,13 @@ function main() {
     return out({ decision: 'allow' });
   }
 
-  if (!cfg || cfg.active !== true) {
+  const activeTasks =
+    cfg && cfg.activeTasks && typeof cfg.activeTasks === 'object' && !Array.isArray(cfg.activeTasks)
+      ? cfg.activeTasks
+      : null;
+  const isActive = activeTasks !== null ? Object.keys(activeTasks).length > 0 : Boolean(cfg && cfg.active === true);
+
+  if (!isActive) {
     return out({ decision: 'allow' });
   }
 
@@ -130,7 +136,8 @@ function main() {
       !normalizedRel.startsWith('..') &&
       !isAbsolute(relToMaestro);
 
-    if (isInsideMaestro && normalizedRel.toLowerCase() === 'stop-count') {
+    const lowerRel = normalizedRel.toLowerCase();
+    if (isInsideMaestro && (lowerRel === 'stop-count' || lowerRel.endsWith('/stop-count'))) {
       return out({
         decision: 'deny',
         reason: `${denyPrefix} cannot modify .maestro/stop-count.`,

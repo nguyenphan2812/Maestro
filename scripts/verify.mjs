@@ -68,7 +68,40 @@ function main() {
     return out({});
   }
 
-  if (!cfg || cfg.active !== true || !Array.isArray(cfg.gates) || cfg.gates.length === 0) {
+  const activeTasks =
+    cfg && cfg.activeTasks && typeof cfg.activeTasks === 'object' && !Array.isArray(cfg.activeTasks)
+      ? cfg.activeTasks
+      : null;
+  const isActive = activeTasks !== null ? Object.keys(activeTasks).length > 0 : Boolean(cfg && cfg.active === true);
+
+  if (!isActive) {
+    return out({});
+  }
+
+  const mergedGates = [];
+  const seenGates = new Set();
+  if (activeTasks !== null) {
+    for (const taskCfg of Object.values(activeTasks)) {
+      if (taskCfg && Array.isArray(taskCfg.gates)) {
+        for (const g of taskCfg.gates) {
+          if (typeof g === 'string' && g.trim() && !seenGates.has(g)) {
+            seenGates.add(g);
+            mergedGates.push(g);
+          }
+        }
+      }
+    }
+  }
+  if (mergedGates.length === 0 && Array.isArray(cfg.gates)) {
+    for (const g of cfg.gates) {
+      if (typeof g === 'string' && g.trim() && !seenGates.has(g)) {
+        seenGates.add(g);
+        mergedGates.push(g);
+      }
+    }
+  }
+
+  if (mergedGates.length === 0) {
     return out({});
   }
 
@@ -83,7 +116,7 @@ function main() {
 
   const countPath = join(stateDir, 'stop-count');
 
-  for (const gate of cfg.gates) {
+  for (const gate of mergedGates) {
     if (typeof gate !== 'string' || !gate.trim()) continue;
     const res = spawnSync(gate, {
       shell: true,

@@ -9,7 +9,7 @@
  * 3. Diff Stats: modified vs. untracked file counts and +lines / -lines
  *
  * Usage:
- *   node <MAESTRO_SKILL_DIR>/scripts/diff_audit.mjs [--cwd <dir>] [--plan <path>] [--json]
+ *   node <MAESTRO_SKILL_DIR>/scripts/diff_audit.mjs [--cwd <dir>] [--task <slug>] [--plan <path>] [--json]
  */
 
 import { spawnSync } from 'node:child_process';
@@ -27,18 +27,55 @@ const CODE_TELLS = [
 ];
 
 function parseArgs(argv) {
-  const opts = { cwd: process.cwd(), plan: null, json: false };
+  const opts = { cwd: process.cwd(), plan: null, task: null, json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--cwd' && argv[i + 1]) {
       opts.cwd = resolve(argv[++i]);
     } else if (a === '--plan' && argv[i + 1]) {
       opts.plan = resolve(argv[++i]);
+    } else if (a === '--task' && argv[i + 1]) {
+      opts.task = argv[++i].trim();
     } else if (a === '--json') {
       opts.json = true;
     }
   }
   return opts;
+}
+
+function loadOtherTaskClaims(cwd, currentTask) {
+  const claimed = new Set();
+  if (!currentTask) return claimed;
+  const cfgPath = join(cwd, '.maestro', 'config.json');
+  if (!existsSync(cfgPath)) return claimed;
+  try {
+    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+    if (!cfg || !cfg.activeTasks || typeof cfg.activeTasks !== 'object' || Array.isArray(cfg.activeTasks)) {
+      return claimed;
+    }
+    for (const [slug, taskCfg] of Object.entries(cfg.activeTasks)) {
+      if (slug === currentTask) continue;
+      if (taskCfg && Array.isArray(taskCfg.files)) {
+        for (const f of taskCfg.files) {
+          if (typeof f === 'string' && f.trim()) {
+            claimed.add(normalizePath(f));
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore malformed config.json
+  }
+  return claimed;
+}
+
+function matchesFileSet(filePath, fileSet) {
+  for (const p of fileSet) {
+    if (filePath === p || filePath.endsWith(`/${p}`) || p.endsWith(`/${filePath}`)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function runGit(args, cwd) {
@@ -171,22 +208,49 @@ function main() {
     }
   }
 
-  const planPath = opts.plan ?? join(opts.cwd, '.maestro', 'plan.md');
+  const planPath =
+    opts.plan ??
+    (opts.task ? join(opts.cwd, '.maestro', 'tasks', opts.task, 'plan.md') : join(opts.cwd, '.maestro', 'plan.md'));
+  const otherTaskClaims = loadOtherTaskClaims(opts.cwd, opts.task);
+  const otherTaskFiles = [];
+  const claimedOverlaps = [];
   const scopeDrift = [];
   let planChecked = false;
+  let planned = new Set();
   if (existsSync(planPath)) {
     planChecked = true;
-    const planned = extractPlannedFiles(readFileSync(planPath, 'utf8'));
-    if (planned.size > 0) {
-      for (const f of [...modifiedFiles, ...untrackedFiles]) {
-        const matched = [...planned].some((p) => f === p || f.endsWith(`/${p}`) || p.endsWith(`/${f}`));
-        if (!matched) scopeDrift.push(f);
+    planned = extractPlannedFiles(readFileSync(planPath, 'utf8'));
+    if (otherTaskClaims.size > 0) {
+      for (const p of planned) {
+        if (matchesFileSet(p, otherTaskClaims)) claimedOverlaps.push(p);
       }
     }
+    if (planned.size > 0) {
+      for (const f of [...modifiedFiles, ...untrackedFiles]) {
+        const inPlan = matchesFileSet(f, planned);
+        if (!inPlan) {
+          if (otherTaskClaims.size > 0 && matchesFileSet(f, otherTaskClaims)) {
+            otherTaskFiles.push(f);
+          } else {
+            scopeDrift.push(f);
+          }
+        }
+      }
+    }
+  } else if (otherTaskClaims.size > 0) {
+    for (const f of [...modifiedFiles, ...untrackedFiles]) {
+      if (matchesFileSet(f, otherTaskClaims)) otherTaskFiles.push(f);
+    }
+  }
+
+  if (otherTaskFiles.length > 0) {
+    const otherSet = new Set(otherTaskFiles);
+    findings = findings.filter((t) => !otherSet.has(t.file));
   }
 
   const result = {
     ok: true,
+    task: opts.task,
     summary: {
       modifiedFiles: modifiedFiles.length,
       untrackedFiles: untrackedFiles.length,
@@ -194,9 +258,13 @@ function main() {
       deletions,
       planChecked,
       scopeDriftCount: scopeDrift.length,
+      otherTaskFilesCount: otherTaskFiles.length,
+      claimedOverlapsCount: claimedOverlaps.length,
       tellsCount: findings.length,
     },
     scopeDrift,
+    otherTaskFiles,
+    claimedOverlaps,
     tells: findings,
   };
 
@@ -209,9 +277,20 @@ function main() {
     '# Maestro — Diff Audit',
     '',
     `- **Files:** ${modifiedFiles.length} modified, ${untrackedFiles.length} untracked (+${additions} / -${deletions} lines)`,
-    `- **Plan Scope Check:** ${planChecked ? (scopeDrift.length === 0 ? 'Clean (0 out-of-plan files)' : `${scopeDrift.length} file(s) outside plan`) : 'No .maestro/plan.md found (skipped)'}`,
+    `- **Plan Scope Check:** ${planChecked ? (scopeDrift.length === 0 ? 'Clean (0 out-of-plan files)' : `${scopeDrift.length} file(s) outside plan`) : 'No plan.md found (skipped)'}`,
     `- **AI Code Tells Found:** ${findings.length}`,
   ];
+  if (otherTaskFiles.length > 0) {
+    lines.push(`- **Other Active Task Files (Excluded):** ${otherTaskFiles.length}`);
+  }
+  if (claimedOverlaps.length > 0) {
+    lines.push(`- **File-Claim Overlaps (Conflict Risk):** ${claimedOverlaps.length}`);
+  }
+
+  if (claimedOverlaps.length > 0) {
+    lines.push('', '## File-Claim Overlaps With Other Active Tasks');
+    for (const f of claimedOverlaps) lines.push(`- \`${f}\``);
+  }
 
   if (scopeDrift.length > 0) {
     lines.push('', '## Scope Drift (Files Not Listed in Plan)');

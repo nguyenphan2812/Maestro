@@ -103,7 +103,7 @@ Run the **4-Question Collapse Test** on every newly added **file, custom hook, s
 ## 3. End-to-End Review Workflow
 
 ### Stage 1: Triage & Exact Change-Set Discovery
-1. **Exact Change-Set (Never Review Blind):** Run `git status --short` first to catch committed (`git diff <base>...HEAD`), staged (`--cached`), unstaged (`git diff`), and **untracked files (`??`)**. When a small logical edit produces a huge diff, compare `git diff --stat` vs `git diff -w --stat` and `git ls-files --eol <paths>`.
+1. **Exact Change-Set & Coverage Checklist (Never Review Blind):** Run `git status --short` first to catch committed (`git diff <base>...HEAD`), staged (`--cached`), unstaged (`git diff`), and **untracked files (`??`)**. When a small logical edit produces a huge diff, compare `git diff --stat` vs `git diff -w --stat` and `git ls-files --eol <paths>`. Build an explicit file checklist of every changed/untracked file; every file must end as `reviewed` or `skipped` (with a concrete reason) — never silently drop files on large diffs.
 2. **Project Context & Safety Net:** Check manifests (`package.json`, `tsconfig*.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`), repo rules (`CLAUDE.md`, `AGENTS.md`, ADRs), and CI workflows.
 
 ### Stage 2: Context Expansion, Removed (`-`) Lines & Scope Gate
@@ -113,7 +113,7 @@ Run the **4-Question Collapse Test** on every newly added **file, custom hook, s
 4. **Scope & Hygiene Gate:** Flag out-of-scope hunks (unrelated refactors, sibling redesigns, stale files reverting merged fixes, incomplete reverts leaving dead callers).
 
 ### Stage 3: Deep Review Execution
-1. **Behavioral Diff Analysis (Every Existing Caller):** Check newly enabled/disabled behavior for callers omitting optional props, changed defaults/return shapes/CSS blast radius, and whether refetch/polling/prop sync can overwrite unsaved user input.
+1. **Behavioral Diff Analysis (Every Existing Caller):** Check newly enabled/disabled behavior for callers omitting optional props, changed defaults/return shapes/CSS blast radius, and whether refetch/polling/prop sync can overwrite unsaved user input. Surface **material intentional behavior changes** affecting callers or user workflows (before vs now + `path:line`) in their own section — separate from severity-rated defects (omit when none; never duplicate if already explained inside a finding).
 2. **End-to-End Source-to-UI & Root-Cause Trace:**
    - **Forward (`DB/API/Sensor → Transport → Service/Hook → UI`):** Verify upstream actually populates/emits every field and error code the consumer branches on.
    - **Backward:** When a defensive guard/fallback/filter is added, trace upstream to check if it masks a root-cause bug.
@@ -125,9 +125,10 @@ Run the **4-Question Collapse Test** on every newly added **file, custom hook, s
 
 ### Stage 4: Validation Checkpoint
 1. Pass every candidate through **§1.1 (Two-Part Gate + 3-Step Disproof + Dimension Filters)** and **§2.4 (Self-Restraint & 3-Check Simplification Gate)**.
-2. **Raw Log Verification:** Run available gates (`lint`, `typecheck`, `test`, `build` when permitted) and inspect raw exit codes; separate pre-existing untouched failures (`git diff <base>...HEAD -- <file>` empty) from regressions.
-3. **The Revert Test:** *"If the core production fix were reverted right now, would any test fail?"* If not, flag missing/vacuous regression proof (§5.8).
-4. **Zero-Padding Calibration:** Clean code gets `0` findings (`Approve`). Aim for **≤ 3 high-signal findings** ranked by impact — never hide a reproducible `Critical`/`High` defect (report all verified `Critical`/`High` even if > 3, trimming lower-severity items). Cap `Low / Nit` at **max 1** (`0` when `Critical`/`High` exist).
+2. **Host Verification Step (Claims vs Evidence):** When consuming findings from subagents, external review tools, or automated scanners, treat every finding as an unverified **claim**. Independently verify the trigger and location against current HEAD (or the smallest safe non-destructive check) before reporting or applying fixes; separate **Verified / Reproduced** from **Uncertain** (stating what was checked and what would settle it), and omit a claim only when specific evidence contradicts it.
+3. **Raw Log Verification:** Run available gates (`lint`, `typecheck`, `test`, `build` when permitted) and inspect raw exit codes; separate pre-existing untouched failures (`git diff <base>...HEAD -- <file>` empty) from regressions.
+4. **The Revert Test:** *"If the core production fix were reverted right now, would any test fail?"* If not, flag missing/vacuous regression proof (§5.8).
+5. **Zero-Padding Calibration:** Clean code gets `0` findings (`Approve`). Aim for **≤ 3 high-signal findings** ranked by impact — never hide a reproducible `Critical`/`High` defect (report all verified `Critical`/`High` even if > 3, trimming lower-severity items). Cap `Low / Nit` at **max 1** (`0` when `Critical`/`High` exist).
 
 ### 3.1 Iterative Re-Review Protocol (Rounds 2+)
 1. **Previous-Findings Status Table:** Mark every prior item `✅ Fixed`, `⚠️ Partly fixed`, `❌ Still open`, or `🆕 Fix-induced regression` with `file:line` proof.
@@ -153,6 +154,7 @@ Respond in the **user's language** unless repo PR conventions require otherwise.
 ### 🎯 Verdict: `Approve` | `Request changes` | `Comment`
 - **Summary:** 1–2 crisp sentences on merge readiness, top blocker(s) if any, and required runtime/device checks.
 - **Target & Scope:** `<branch / commit / working-tree>` (`git diff --stat`) — 1-sentence stated goal.
+- **Coverage:** `<reviewed>/<total>` files reviewed (`<skipped>` skipped — list every skipped file + reason; `0 skipped` if complete).
 
 ### ✅ Verified & What Works
 - **Executed checks:** exact commands + exit codes + pass/fail counts (separate pre-existing untouched failures). Write `None executed (read-only code trace)` if none run.
@@ -160,6 +162,10 @@ Respond in the **user's language** unless repo PR conventions require otherwise.
 - **Strengths:** concise acknowledgment of clean scope, reuse, or edge-case handling.
 
 <!-- Include §Previous Findings table ONLY on Round 2+ re-reviews -->
+
+<!-- Include §Material Behavior Changes ONLY when intentional non-defect behavior changes affect callers or users -->
+### 🔄 Material Behavior Changes (Intentional / Non-Defect)
+- `<workflow / caller>`: `<before>` → `<now>` (`path/to/file.ts#L10-L20`).
 
 ### 🚨 Findings (Ranked by Impact)
 

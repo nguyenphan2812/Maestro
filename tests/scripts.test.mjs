@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIFF_AUDIT = join(__dirname, '..', 'skills', 'maestro', 'scripts', 'diff_audit.mjs');
 const GATE_RUNNER = join(__dirname, '..', 'skills', 'maestro', 'scripts', 'gate_runner.mjs');
+const WORKTREE_HELPER = join(__dirname, '..', 'skills', 'maestro', 'scripts', 'worktree.mjs');
 
 function initTempGitRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'maestro-cli-'));
@@ -140,6 +141,108 @@ test('gate_runner.mjs passes when all CLI commands exit 0 and fails with tail on
     assert.match(longFailOut.results[0].tail, /FINAL_SUMMARY_LINE/);
     assert.match(longFailOut.results[0].tail, /chars omitted/);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('diff_audit.mjs --task scopes plan, excludes other active task files, and flags claimed overlaps', () => {
+  const dir = initTempGitRepo();
+  try {
+    mkdirSync(join(dir, '.maestro', 'tasks', 'task-a'), { recursive: true });
+    writeFileSync(
+      join(dir, '.maestro', 'tasks', 'task-a', 'plan.md'),
+      '# Plan A\n- Edit `src/app.ts`\n- Edit `src/shared.ts`\n',
+      'utf8'
+    );
+    writeFileSync(
+      join(dir, '.maestro', 'config.json'),
+      JSON.stringify({
+        activeTasks: {
+          'task-a': { files: ['src/app.ts', 'src/shared.ts'] },
+          'task-b': { files: ['src/other.ts', 'src/shared.ts'] },
+        },
+      }),
+      'utf8'
+    );
+
+    writeFileSync(join(dir, 'src', 'app.ts'), 'export const version = 2;\n', 'utf8');
+    // File owned by task-b containing a tell should be excluded from task-a tells & scopeDrift
+    writeFileSync(join(dir, 'src', 'other.ts'), 'export const x = 1 as any;\n', 'utf8');
+    // Unclaimed file should still be flagged as scopeDrift
+    writeFileSync(join(dir, 'src', 'rogue.ts'), 'export const r = 1;\n', 'utf8');
+
+    const res = spawnSync(process.execPath, [DIFF_AUDIT, '--cwd', dir, '--task', 'task-a', '--json'], {
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.equal(res.status, 0, res.stderr);
+    const out = JSON.parse(res.stdout);
+
+    assert.equal(out.ok, true);
+    assert.equal(out.task, 'task-a');
+    assert.deepEqual(out.scopeDrift, ['src/rogue.ts']);
+    assert.deepEqual(out.otherTaskFiles, ['src/other.ts']);
+    assert.deepEqual(out.claimedOverlaps, ['src/shared.ts']);
+    assert.equal(out.summary.tellsCount, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('worktree.mjs creates, lists, and removes an isolated Maestro worktree safely', () => {
+  const dir = initTempGitRepo();
+  let createdPath = '';
+  try {
+    writeFileSync(join(dir, '.env.local'), 'SECRET=1\n', 'utf8');
+
+    const createRes = spawnSync(
+      process.execPath,
+      [WORKTREE_HELPER, 'create', '--cwd', dir, '--slug', 'Feat Login!', '--json'],
+      { encoding: 'utf8', timeout: 15_000 }
+    );
+    assert.equal(createRes.status, 0, createRes.stderr || createRes.stdout);
+    const created = JSON.parse(createRes.stdout);
+    assert.equal(created.ok, true);
+    assert.equal(created.slug, 'feat-login');
+    assert.equal(created.branch, 'maestro/feat-login');
+    assert.deepEqual(created.copiedEnvFiles, ['.env.local']);
+    assert.equal(existsSync(join(created.path, '.env.local')), true);
+    createdPath = created.path;
+
+    const listRes = spawnSync(process.execPath, [WORKTREE_HELPER, 'list', '--cwd', dir, '--json'], {
+      encoding: 'utf8',
+      timeout: 15_000,
+    });
+    assert.equal(listRes.status, 0, listRes.stderr);
+    const listed = JSON.parse(listRes.stdout);
+    assert.equal(listed.ok, true);
+    assert.equal(listed.count, 2);
+    assert.ok(listed.worktrees.some((w) => w.isMaestro && w.branch === 'maestro/feat-login'));
+
+    // Refuses to remove main worktree
+    const denyMain = spawnSync(
+      process.execPath,
+      [WORKTREE_HELPER, 'remove', '--cwd', dir, '--path', dir, '--json'],
+      { encoding: 'utf8', timeout: 15_000 }
+    );
+    assert.equal(denyMain.status, 1);
+
+    // Cleanly removes created worktree and deletes its branch
+    // Remove copied untracked .env.local first so worktree is clean without --force
+    rmSync(join(createdPath, '.env.local'), { force: true });
+    const removeRes = spawnSync(
+      process.execPath,
+      [WORKTREE_HELPER, 'remove', '--cwd', dir, '--path', createdPath, '--delete-branch', '--json'],
+      { encoding: 'utf8', timeout: 15_000 }
+    );
+    assert.equal(removeRes.status, 0, removeRes.stderr || removeRes.stdout);
+    const removed = JSON.parse(removeRes.stdout);
+    assert.equal(removed.ok, true);
+    assert.equal(removed.deletedBranch, 'maestro/feat-login');
+    assert.equal(existsSync(createdPath), false);
+    createdPath = '';
+  } finally {
+    if (createdPath) rmSync(createdPath, { recursive: true, force: true });
     rmSync(dir, { recursive: true, force: true });
   }
 });
