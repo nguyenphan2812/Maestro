@@ -28,11 +28,14 @@
 
 ---
 
-## 4. State & Context Recovery (`.maestro/`)
+## 4. State, Context Recovery & Multitasking (`.maestro/`)
 
-During `/maestro`, runtime artifacts live in `<workspace>/.maestro/`:
+During `/maestro`, runtime artifacts live in `<workspace>/.maestro/` (or `<workspace>/.maestro/tasks/<slug>/` when running concurrent tasks in a shared workspace):
 - `plan.md` — The approved, collapse-tested specification.
 - `progress.md` — Compact ≤ 30-line checkpoint (locked Grill decisions, phase, review rounds, next step) so you can safely run `/compact` or resume in a new session.
-- `config.json` — Active hook state for Antigravity `guard.mjs` and `verify.mjs` (automatically set to `"active": false` in Phase 4).
+- `config.json` — Active hook state for Antigravity `guard.mjs` and `verify.mjs`, supporting ref-counted `activeTasks` so concurrent sessions never disable each other's hooks prematurely.
+
+**Running 2+ `/maestro` tasks at the same time:**
+- If another task is already active in the same workspace, Phase 0 prompts you to either **(Recommended) isolate the new task in a dedicated `git worktree`** via `skills/maestro/scripts/worktree.mjs` (100% isolated state, hooks, and `git diff`) or **share the workspace using `.maestro/tasks/<slug>/`** with file-claim overlap checks in `diff_audit.mjs --task <slug>`.
 
 Standard templates are bundled inside [skills/maestro/templates/](./skills/maestro/templates/), and a full worked example is in [assets/examples/grill-plan-review.example.md](./assets/examples/grill-plan-review.example.md).

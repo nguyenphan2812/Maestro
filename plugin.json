@@ -1,8 +1,8 @@
 {
   "name": "maestro",
   "displayName": "Maestro",
-  "version": "0.3.0",
-  "description": "All-in-one cross-agent engineering suite: /maestro (full Scout -> Grill & Plan -> Critic -> Implement -> Verify -> Review pipeline), standalone /grill-and-plan, and standalone adversarial /code-review. Works on Claude Code, Codex, Cursor, Windsurf, Gemini CLI, OpenCode, and Antigravity (with native multi-model Swarm + PreToolUse/Stop hooks).",
+  "version": "0.4.0",
+  "description": "All-in-one cross-agent engineering suite: /maestro (full Scout -> Grill & Plan -> Critic -> Implement -> Verify -> Review pipeline with multi-task/worktree isolation), standalone /grill-and-plan, and standalone adversarial /code-review. Works on Claude Code, Codex, Cursor, Windsurf, Gemini CLI, OpenCode, and Antigravity (with native multi-model Swarm + PreToolUse/Stop hooks).",
   "repository": "https://github.com/nguyenphan2812/Maestro",
   "suggestedPrompts": [
     "/maestro Implement a new feature following the repo conventions",
@@ -15,6 +15,8 @@
     "grill-and-plan",
     "code-review",
     "multi-model",
+    "multitasking",
+    "worktree",
     "agent-skills",
     "anti-bloat",
     "hooks"

@@ -45,8 +45,9 @@ maestro/
 │   │   │   ├── swarm-mode.md          # Antigravity-only swarm workflow
 │   │   │   └── model-resolver.md      # Antigravity-only model fallback & upgrade
 │   │   ├── scripts/
-│   │   │   ├── diff_audit.mjs         # Universal CLI: advisory Scope Drift & AI Code Tells report (always exits 0)
-│   │   │   └── gate_runner.mjs        # Universal CLI: Verification gate runner (raw exit codes)
+│   │   │   ├── diff_audit.mjs         # Universal CLI: advisory Scope Drift & AI Code Tells report (supports --task <slug>, always exits 0)
+│   │   │   ├── gate_runner.mjs        # Universal CLI: Verification gate runner (raw exit codes)
+│   │   │   └── worktree.mjs           # Universal CLI: Git worktree helper for isolated concurrent tasks (create / list / remove)
 │   │   └── templates/                 # plan, progress, critic-report, review-report, final-report
 │   ├── grill-and-plan/                # Standalone Scout → Grill → Plan → Critic skill
 │   ├── code-review/                   # Standalone adversarial review & anti-bloat catalog
@@ -56,8 +57,8 @@ maestro/
 │   └── benchmarks/                    # 6-task A/B benchmark suite & 12-point scorecard
 ├── adapters/                          # Setup guides/metadata for Claude Code, Codex, and Cursor
 ├── tests/
-│   ├── hooks.test.mjs                 # Unit tests for guard.mjs & verify.mjs (mock JSON payloads)
-│   └── scripts.test.mjs               # Unit tests for diff_audit.mjs & gate_runner.mjs
+│   ├── hooks.test.mjs                 # Unit tests for guard.mjs & verify.mjs (mock JSON payloads, incl. activeTasks)
+│   └── scripts.test.mjs               # Unit tests for diff_audit.mjs, gate_runner.mjs & worktree.mjs
 ├── QUICKSTART.md
 ├── USER_GUIDE.md
 └── LICENSE
@@ -89,6 +90,26 @@ By default, `/maestro <task>` runs the full pipeline (Phase 0 → 4) continuousl
 
 - **Switching mid-flow:** You can run `/maestro implement` on any tool at any time (for example, finishing a small fix directly in Claude Code).
 - **Safe resume:** Invoking `/maestro` without a phase argument while a `Mode: phase` task is unfinished will report the current state and print the next phase command instead of auto-continuing.
+
+---
+
+## Multi-Tasking & Concurrent Sessions
+
+Maestro supports running **multiple `/maestro` tasks concurrently** without overwriting `plan.md`, clobbering hooks, or mixing `git diff` across sessions.
+
+When you start a new `/maestro` session while another task is already active in the same repository, **Phase 0 automatically detects the collision** and offers two safe isolation modes:
+
+| Mode | How It Works | Best For |
+| :--- | :--- | :--- |
+| **1. Dedicated Git Worktree *(Recommended)*** | Runs `skills/maestro/scripts/worktree.mjs create --cwd <repo> --slug <slug>` to spin up an isolated sibling worktree on branch `maestro/<slug>` (auto-excluding `.maestro/` and copying `.env`/`.env.local`). Each worktree gets its own `.maestro/` state, hooks, `git diff`, and build/test tree. Clean up after merge/PR with `worktree.mjs remove`. | Any concurrent tasks — especially when files, builds, or test runs might overlap. |
+| **2. Per-Task Namespace (Shared Workspace)** | Stores each task under `.maestro/tasks/<slug>/` (`plan.md`, `progress.md`, `review.md`) and registers it in `.maestro/config.json` → `activeTasks`. `guard.mjs` and `verify.mjs` are **ref-counted** (finishing one task removes only its own key without disabling hooks for other active tasks), and `diff_audit.mjs --task <slug>` separates files claimed by other tasks while flagging file-claim overlaps. | Quick parallel tasks touching strictly disjoint files. |
+
+```bash
+# Manage isolated Maestro worktrees directly if needed
+node skills/maestro/scripts/worktree.mjs create --cwd . --slug feat-auth --json
+node skills/maestro/scripts/worktree.mjs list   --cwd . --json
+node skills/maestro/scripts/worktree.mjs remove --cwd . --path ../my-repo--maestro-feat-auth --delete-branch --json
+```
 
 ## Running Tests
 
